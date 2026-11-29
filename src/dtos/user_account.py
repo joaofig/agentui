@@ -1,11 +1,9 @@
 import hashlib
-
 from datetime import datetime
 from typing import Self
 
-from pydantic import Field
-
 from nicemvvm.tools.user import dict_to_datetime
+from pydantic import Field
 
 from src.dtos.base import BaseDTO
 

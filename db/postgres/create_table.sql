@@ -148,7 +148,7 @@ CREATE INDEX IF NOT EXISTS rag_doc_chunk_tsv_idx ON rag_doc_chunk USING HNSW (em
 CREATE INDEX IF NOT EXISTS rag_doc_chunk_tsv_idx ON rag_doc_chunk USING gin (tsv);
 
 
-
+DROP TABLE IF EXISTS chat_thread CASCADE;
 
 CREATE TABLE IF NOT EXISTS chat_thread
 (
@@ -163,7 +163,7 @@ CREATE TABLE IF NOT EXISTS chat_thread
     updated_by character varying(64) COLLATE pg_catalog."default" NOT NULL default 'admin'
 );
 
-CREATE INDEX IF NOT EXISTS chat_user_updated_idx ON chat_thread (user_id, updated_on);
+CREATE INDEX IF NOT EXISTS chat_user_updated_idx ON chat_thread (user_id, updated_on DESC);
 
 
 CREATE TABLE IF NOT EXISTS chat_message

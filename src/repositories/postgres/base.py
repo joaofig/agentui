@@ -1,9 +1,12 @@
 from typing import Any, LiteralString
 
 from nicemvvm.tools.singleton import singleton
-from psycopg import AsyncConnection, rows, Connection
+from psycopg import AsyncConnection, Connection, rows
 
-from src.repositories.postgres.client import get_postgres_client_async, get_postgres_client_sync
+from src.repositories.postgres.client import (
+    get_postgres_client_async,
+    get_postgres_client_sync,
+)
 
 
 @singleton
