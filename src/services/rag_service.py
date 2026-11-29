@@ -1,14 +1,35 @@
+import asyncio
+from typing import List
+
 import pymupdf
 from beartype import beartype
 from loguru import logger
 
-from repositories.postgres.rag_document import RagDocumentRepository
+from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.services.text import count_words
 from src.dtos.rag_doc_chunk import RagDocumentChunkDTO
 from src.dtos.rag_document import RagDocumentDTO
 from src.dtos.search_hit import SearchHit
 from src.repositories.postgres.rag_doc_chunk import RagDocumentChunkRepository
 from src.services.embeddings import embed_query, embed_texts_async
 from src.services.pdf import extract_paragraphs
+
+
+@beartype
+def merge_chunks(
+        chunks: List[RagDocumentChunkDTO],
+        min_words: int = 100) -> List[RagDocumentChunkDTO]:
+    result: List[RagDocumentChunkDTO] = []
+
+    chunk = chunks[0]
+    for next_chunk in chunks[1:]:
+        if chunk.word_count < min_words:
+            chunk = chunk.merge(next_chunk)
+        else:
+            result.append(chunk)
+            chunk = next_chunk
+    result.append(chunk)
+    return result
 
 
 class RagService:
@@ -21,24 +42,32 @@ class RagService:
         doc: pymupdf.PdfDocument = pymupdf.open(stream=document.content, filetype="pdf")
         paragraphs = extract_paragraphs(doc)
 
-        embeddings = await embed_texts_async(
-            [str(paragraph["text"]) for paragraph in paragraphs]
-        )
-
-        chunks = [
+        # These are small chunks of text extracted from the PDF document, corresponding to individual paragraphs.
+        small_chunks = [
             RagDocumentChunkDTO(
                 rag_chunk_id=0,
                 rag_doc_id=document.rag_doc_id,
                 org_id=document.org_id,
-                page_number=int(paragraph.get("page", 0)),
+                page_ini=int(paragraph.get("page", 0)),
+                page_end=int(paragraph.get("page", 0)),
                 ordinal=ordinal,
                 content=str(paragraph.get("text", "")),
-                embedding=embedding,
+                word_count=count_words(str(paragraph.get("text", ""))),
+                embedding=None,
             )
-            for ordinal, (paragraph, embedding) in enumerate(
-                zip(paragraphs, embeddings, strict=True)
-            )
+            for ordinal, paragraph in enumerate(paragraphs)
         ]
+        logger.info(f"Extracted {len(small_chunks)} small chunks from PDF")
+
+        chunks = merge_chunks(small_chunks)
+        logger.info(f"Merged {len(small_chunks)} small chunks into {len(chunks)} large chunks")
+
+        content_list = [str(chunk.content) for chunk in chunks]
+        embedding_list = await embed_texts_async(content_list)
+
+        for chunk, embedding in zip(chunks, embedding_list):
+            chunk.embedding = embedding
+
         ids = await self.repository.insert(chunks)
         logger.info(f"Inserted {len(ids)} chunks")
 
@@ -51,6 +80,7 @@ class RagService:
     @beartype
     async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:
         """Perform hybrid search with fallback to keyword search."""
+        logger.info(f"Searching for '{query}'")
         if not query or not query.strip():
             return []
 
@@ -77,13 +107,14 @@ class RagService:
                 f"Hybrid search failed: {exc}. Attempting keyword-only search."
             )
             return await self.repository.search_keyword(
+                org_id=org_id,
                 query=cleaned_query, limit=limit
             )
 
     @beartype
     def search_and_format(self, org_id: int, query: str, limit: int = 5) -> str:
         """Search the knowledge base and format findings as structured LLM context."""
-        hits = self.search(org_id, query, limit=limit)
+        hits = asyncio.run(self.search(org_id, query, limit=limit))
         if not hits:
             return (
                 "No relevant documents found in the knowledge base for "
@@ -107,9 +138,9 @@ class RagService:
         return "\n---\n".join(formatted_results)
 
     @beartype
-    def get_document_details_formatted(self, document_id: int) -> str:
+    async def get_document_details_formatted(self, document_id: int) -> str:
         """Retrieve and format all chunks of a document."""
-        chunks = self.repository.list(document_id)
+        chunks = await self.repository.list(document_id)
         if not chunks:
             return f"No chunks found for Document ID {document_id}."
 
@@ -121,10 +152,10 @@ class RagService:
         return "\n".join(lines)
 
     @beartype
-    def list_documents_formatted(self, org_id: int, limit: int = 50) -> str:
+    async def list_documents_formatted(self, org_id: int, limit: int = 50) -> str:
         """Format the list of indexed documents in the database."""
         repository = RagDocumentRepository()
-        docs = repository.list(org_id)
+        docs = await repository.list(org_id)
         if not docs:
             return (
                 "No documents are currently indexed in the PostgreSQL knowledge base."
