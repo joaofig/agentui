@@ -1,4 +1,4 @@
-from typing import Any, LiteralString, cast
+from typing import Any, LiteralString, cast, List
 
 from psycopg.types.json import Jsonb
 
@@ -9,7 +9,7 @@ from repositories.postgres.base import PostgresRepositoryAsync
 class ChatThreadRepository(PostgresRepositoryAsync):
     """PostgreSQL repository for `chat_thread` records."""
 
-    async def list(self, user_id: int) -> list[ChatThreadDTO]:
+    async def list(self, user_id: int) -> List[ChatThreadDTO]:
         """List a user's chat threads without loading their message content.
 
         Args:
@@ -26,7 +26,10 @@ class ChatThreadRepository(PostgresRepositoryAsync):
             ORDER BY updated_on DESC
         """
         result = await self.execute_query(sql, (user_id,))
-        return [ChatThreadDTO.from_dict(cast(dict[str, Any], row)) for row in result]
+        return [
+            ChatThreadDTO.from_dict(cast(dict[str, Any], row))
+            for row in result
+        ]
 
     async def load(self, chat_id: int, user_id: int) -> ChatThreadDTO | None:
         """Load a chat thread by its ID and owning user.

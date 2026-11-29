@@ -23,9 +23,8 @@ A browser-based AI agent application built with NiceGUI, Haystack, PostgreSQL, a
 - LibreOffice Writer, Calc, and Impress to render Office and OpenDocument
   thumbnails. PDF thumbnails use PyMuPDF and do not require LibreOffice.
 
-The repository's `Dockerfile` currently uses Python 3.12, which does not meet the
-Python version declared in `pyproject.toml`. Use the local `uv` workflow below or
-update the image before relying on that Dockerfile.
+The repository's `Dockerfile` uses Python 3.14, matching the version declared in
+`pyproject.toml`.
 
 ## RAG document chunks
 

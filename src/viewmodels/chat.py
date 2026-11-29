@@ -80,6 +80,9 @@ class ChatViewModel(ViewModel):
 
     async def _on_thread_selected(self, **kwargs):
         if "thread" in kwargs:
-            thread = cast(ChatThreadDTO, kwargs["thread"])
-            if thread:
-                self.chat_agent.thread = thread
+            arg = cast(ChatThreadDTO, kwargs["thread"])
+            if arg:
+                thread = await self.repo.load(arg.chat_id, arg.user_id)
+                if thread:
+                    self.chat_agent.thread = thread
+                    self.thread.replace([ChatMessage.from_dict(msg) for msg in (thread.content or [])])

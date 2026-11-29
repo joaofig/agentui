@@ -1,5 +1,6 @@
 from nicegui import ui
 from nicegui.observables import ObservableList
+from nicemvvm.tools.tasks import ManagedTasks
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
 
@@ -31,7 +32,7 @@ class ChatThreadsView(View):
         with self.chat_list:
             for thread in self.threads:
                 with ui.item(
-                    on_click=lambda thread=thread: self._select_thread(thread)
+                    on_click=lambda: self._on_select_thread(thread)
                 ):
                     with ui.item_section():
                         ui.item_label(thread.title).classes("truncate")
@@ -40,18 +41,21 @@ class ChatThreadsView(View):
                     with ui.context_menu():
                         ui.menu_item(
                             "Delete",
-                            on_click=lambda thread=thread: self._delete_thread(thread),
+                            on_click=lambda: self._delete_thread(thread),
                         )
 
-    def _new_thread(self):
-        self.vm.call("new")
+    async def _new_thread(self):
+        await self.vm.call("new")
 
-    def _select_thread(self, thread: ChatThreadDTO):
-        self.vm.call("select", thread=thread)
+    async def _select_thread(self, thread: ChatThreadDTO):
+        await self.vm.call("select", thread=thread)
 
-    def _delete_thread(self, thread: ChatThreadDTO):
+    def _on_select_thread(self, thread: ChatThreadDTO):
+        ManagedTasks().create(self.vm.call("select", thread=thread))
+
+    async def _delete_thread(self, thread: ChatThreadDTO):
         confirm = DeleteWarningDialog(
             f"Are you sure you want to delete the session '{thread.title}'?"
         )
         if confirm.show() == "delete":
-            self.vm.call("delete", thread=thread)
+            await self.vm.call("delete", thread=thread)
