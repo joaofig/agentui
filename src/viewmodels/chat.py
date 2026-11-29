@@ -6,7 +6,9 @@ from nicegui import binding
 from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
 
-from services.chat_agent import ChatAgent
+from src.dtos.chat_thread import ChatThreadDTO
+from src.repositories.postgres.chat_thread import ChatThreadRepository
+from src.services.chat_agent import ChatAgent
 
 
 @binding.bindable_dataclass
@@ -25,6 +27,10 @@ class ChatViewModel(ViewModel):
         self.chat_agent.subscribe("reply", self._on_final_reply)
         self.enabled: bool = True
         self.busy: bool = False
+
+        self.repo = ChatThreadRepository()
+
+        self.subscribe(channel="chat", message="select_thread", handler=self._on_thread_selected)
 
     async def _on_call(self, msg: str, **kwargs) -> Any:
         match msg:
@@ -65,3 +71,13 @@ class ChatViewModel(ViewModel):
         self.stream_visible = False
         self.reason_text = ""
         self.reason_visible = False
+
+        saved = await self.repo.save(self.chat_agent.thread)
+        self.chat_agent.thread = ChatThreadDTO.from_dict(saved)
+        await self.broadcast("chat_threads", "load")
+
+    async def _on_thread_selected(self, **kwargs):
+        if "thread" in kwargs:
+            thread = cast(ChatThreadDTO, kwargs["thread"])
+            if thread:
+                self.chat_agent.thread = thread

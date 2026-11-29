@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any, Self
 
+from haystack.dataclasses import ChatMessage
 from pydantic import Field
 
 from dtos.base import BaseDTO
@@ -12,7 +13,7 @@ class ChatThreadDTO(BaseDTO):
     chat_id: int = 0
     user_id: int = 0
     title: str = ""
-    content: Any = None
+    content: list[ChatMessage] = []
     created_on: datetime = Field(default_factory=lambda: datetime.now().astimezone())
     created_by: str = "admin"
     updated_on: datetime = Field(default_factory=lambda: datetime.now().astimezone())
@@ -32,7 +33,7 @@ class ChatThreadDTO(BaseDTO):
             chat_id=data.get("chat_id", 0),
             user_id=data.get("user_id", 0),
             title=data.get("title", ""),
-            content=data.get("content"),
+            content=data.get("content", []),
             created_on=data.get("created_on", datetime.now().astimezone()),
             created_by=data.get("created_by", "admin"),
             updated_on=data.get("updated_on", datetime.now().astimezone()),

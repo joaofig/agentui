@@ -1,7 +1,8 @@
 import asyncio
 import os
 from collections.abc import Awaitable, Callable
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, List
 
 from dotenv import load_dotenv
 from haystack.components.agents import Agent
@@ -11,11 +12,13 @@ from haystack.skill_stores.types import SkillStore
 from haystack.tools import SkillToolset, tool
 from haystack.utils import Secret
 from nicemvvm.tools.messenger import Messenger
+from nicemvvm.tools.user import get_user_name
 
+from dtos.chat_thread import ChatThreadDTO
 from services.chat_tools import get_current_time
 from src.services.mojeek_search import create_mojeek_search_tool
 from src.services.rag_service import RagService
-from src.services.user import get_org_id
+from src.services.user import get_org_id, get_user_id
 
 SYSTEM_PROMPT = (
     "\n"
@@ -89,10 +92,12 @@ class ChatAgent:
     def __init__(self, skill_store: SkillStore):
         load_dotenv()
         self.messenger = Messenger()
-        self.messages = [ChatMessage.from_system(SYSTEM_PROMPT)]
+        self.messages: List[ChatMessage] = [ChatMessage.from_system(SYSTEM_PROMPT)]
         self.task: asyncio.Task | None = None
         self.partial: list[str] = []
         self.org_id = get_org_id()
+        self.user_id = get_user_id()
+        self.chat_id = 0
         self.rag_service = RagService()
         self.skills_toolset = SkillToolset(skill_store)
 
@@ -122,6 +127,24 @@ class ChatAgent:
             # max_agent_steps=10,
         )
         self.agent.warm_up()
+
+    @property
+    def thread(self) -> ChatThreadDTO:
+        return ChatThreadDTO(
+            chat_id=self.chat_id,
+            user_id=self.user_id,
+            title=self.messages[1].text or "",
+            content=self.messages,
+            updated_on=datetime.now().astimezone(),
+            updated_by=get_user_name(),
+        )
+
+    @thread.setter
+    def thread(self, thread: ChatThreadDTO) -> None:
+        self.chat_id = thread.chat_id
+        self.user_id = thread.user_id
+        self.messages = thread.content
+        self.partial.clear()
 
     async def _streaming_callback(self, chunk: StreamingChunk) -> None:
         if chunk.content:

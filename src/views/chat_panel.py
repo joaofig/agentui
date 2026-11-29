@@ -1,20 +1,25 @@
 from nicegui import ui
-from nicemvvm.viewmodels.view_model import ViewModel
-from nicemvvm.views.view import View
+from nicemvvm.tools.tasks import ManagedTasks
 
+from services.mem_skill_store import MemSkillStore
+from services.user import get_org_id
 from src.views.chat_view import ChatView
+from viewmodels.chat import ChatViewModel
+from viewmodels.chat_threads import ChatThreadsViewModel
+from views.chat_threads import ChatThreadsView
 
 
-class ChatPanel(View):
-    def __init__(self, vm: ViewModel):
-        super().__init__(vm)
+class ChatPanel():
+    def __init__(self):
 
-        with ui.row().classes("w-full h-full"):
-            with (
-                ui.column().classes("flex-none"),
-                ui.button("New", icon="add").classes("text-xs").props("no-caps"),
-            ):
-                ui.tooltip("New Session")
+        with ui.splitter(value=10.0).classes("w-full h-full") as splitter:
+            with splitter.before:
+                threads_vm = ChatThreadsViewModel()
+                ManagedTasks().create(threads_vm.load())
+                ChatThreadsView(threads_vm)
 
-            with ui.column().classes("h-full flex-1"):
-                ChatView(vm)
+            with splitter.after:
+                skill_store = MemSkillStore(org_id=get_org_id())
+                ManagedTasks().create(skill_store.load())
+                chat_vm = ChatViewModel(skill_store)
+                ChatView(chat_vm)
