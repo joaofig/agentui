@@ -21,7 +21,7 @@ class ChatThreadRepository(PostgresRepositoryAsync):
         sql: LiteralString = """
             SELECT  chat_id, user_id, title, created_on, created_by,
                     updated_on, updated_by
-            FROM    chat_thread
+            FROM    public.chat_thread
             WHERE   user_id = %s
             ORDER BY updated_on DESC
         """
@@ -41,7 +41,7 @@ class ChatThreadRepository(PostgresRepositoryAsync):
         sql: LiteralString = """
             SELECT  chat_id, user_id, title, content, created_on, created_by,
                     updated_on, updated_by
-            FROM    chat_thread
+            FROM    public.chat_thread
             WHERE   chat_id = %s
                 AND user_id = %s
         """
@@ -60,7 +60,7 @@ class ChatThreadRepository(PostgresRepositoryAsync):
             The thread mapping, including its generated ID after insertion.
         """
         insert: LiteralString = """
-            INSERT INTO chat_thread (
+            INSERT INTO public.chat_thread (
                 user_id, title, content, created_on, created_by,
                 updated_on, updated_by
             )
@@ -71,7 +71,7 @@ class ChatThreadRepository(PostgresRepositoryAsync):
             RETURNING chat_id
         """
         update: LiteralString = """
-            UPDATE chat_thread SET
+            UPDATE public.chat_thread SET
                 title = %(title)s,
                 content = %(content)s,
                 updated_on = %(updated_on)s,

@@ -30,7 +30,9 @@ class ChatViewModel(ViewModel):
 
         self.repo = ChatThreadRepository()
 
-        self.subscribe(channel="chat", message="select_thread", handler=self._on_thread_selected)
+        self.subscribe(
+            channel="chat", message="select_thread", handler=self._on_thread_selected
+        )
 
     async def _on_call(self, msg: str, **kwargs) -> Any:
         match msg:

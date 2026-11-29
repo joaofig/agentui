@@ -4,12 +4,14 @@ A browser-based AI agent application built with NiceGUI, Haystack, PostgreSQL, a
 
 ## Features
 
-- Streamed chat with integrations for current time, Mojeek web search,
-  knowledge-base tools, and skills (see current limitations below).
+- Streamed chat with current-time, Mojeek web-search, knowledge-base, and skill
+  tools.
+- PostgreSQL-backed, per-user chat threads.
 - Organization-scoped document and skill management. Admin users also see the Admin tab.
 - PostgreSQL storage for accounts, documents, document chunks, and skills, with
   pgvector embeddings and PostgreSQL full-text search.
-- Document thumbnail generation for PDFs, Microsoft Office formats, and OpenDocument formats.
+- Original documents can be downloaded, and thumbnails can be rendered for
+  PDFs, Microsoft Office formats, and OpenDocument formats.
 - Login with a five-minute inactivity timeout.
 
 ## Requirements
@@ -35,10 +37,9 @@ table.
 
 The current indexing implementation extracts and indexes PDF content only.
 Office and OpenDocument uploads can be stored but are not indexed for search.
-The knowledge-base chat tools are registered with the agent, but their
-synchronous wrappers currently call asynchronous service/repository methods
-without awaiting them; do not rely on those tools until this integration is
-corrected.
+The agent's knowledge-base tools provide hybrid vector and PostgreSQL full-text
+search, with keyword-only fallback if embedding generation or hybrid search
+fails, and can list indexed documents and retrieve a document's chunks.
 
 ## Configuration
 
@@ -87,14 +88,16 @@ the embedding dimension, update the schema to match the model output as well.
 
 - The Skills tab stores skill descriptions and instructions, but the chat's
   in-memory skill store currently loads only the description as skill content;
-  bundled skill files are not implemented.
+  bundled skill files are not available to the chat agent.
 - Document indexing currently supports PDFs only. Uploading other supported
   formats stores the file for document management and thumbnail rendering, not
   knowledge-base search.
-- The knowledge-base tools are exposed to the agent but their synchronous/async
-  service boundary is incomplete, as described above.
 
-## Document thumbnails
+## Document downloads and thumbnails
+
+`GET /api/organizations/{org_id}/rag-documents/{rag_doc_id}/download` returns the
+original document as a download, using its stored filename and media type. The
+agent uses this route when citing local knowledge-base documents.
 
 `GET /api/organizations/{org_id}/rag-documents/{rag_doc_id}/thumbnail` renders the
 first page of a supported PDF, Microsoft Office, or OpenDocument file as an image.

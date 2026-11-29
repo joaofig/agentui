@@ -9,7 +9,7 @@ from viewmodels.chat_threads import ChatThreadsViewModel
 from views.chat_threads import ChatThreadsView
 
 
-class ChatPanel():
+class ChatPanel:
     def __init__(self):
 
         with ui.splitter(value=10.0).classes("w-full h-full") as splitter:

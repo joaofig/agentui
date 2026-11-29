@@ -4,8 +4,8 @@ from nicegui import binding
 from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
 
-from src.services.user import get_user_id
 from src.repositories.postgres.chat_thread import ChatThreadRepository
+from src.services.user import get_user_id
 
 
 @binding.bindable_dataclass
