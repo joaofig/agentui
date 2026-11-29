@@ -133,7 +133,7 @@ class ChatAgent:
         return ChatThreadDTO(
             chat_id=self.chat_id,
             user_id=self.user_id,
-            title=self.messages[1].text or "",
+            title=self.messages[0].text or "",
             content=self.messages,
             updated_on=datetime.now().astimezone(),
             updated_by=get_user_name(),

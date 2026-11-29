@@ -15,7 +15,7 @@ class ChatThreadsView(View):
         if isinstance(self.threads, ObservableList):
             self.threads.on_change(self._update_list)
 
-        with ui.column():
+        with ui.column().classes("w-full h-full"):
             with ui.button("New", icon="add", on_click=self._new_thread).classes("text-xs").props("no-caps"):
                 ui.tooltip("New Session")
             ui.separator()
@@ -28,7 +28,7 @@ class ChatThreadsView(View):
             for thread in self.threads:
                 with ui.item(on_click=lambda: self._select_thread(thread)):
                     with ui.item_section():
-                        ui.item_label(thread.title)
+                        ui.item_label(thread.title).classes("truncate")
                     # with ui.item_section().props("side"):
                     #     ui.icon("menu")
                     with ui.context_menu():

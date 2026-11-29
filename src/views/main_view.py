@@ -45,10 +45,7 @@ class MainView:
                 "h-full w-full"
             ):
                 with ui.tab_panel(agent).classes("pl-4 pt-0 pb-0 pr-4"):
-                    skill_store = MemSkillStore(org_id=get_org_id())
-                    ManagedTasks().create(skill_store.load())
-                    chat_vm = ChatViewModel(skill_store)
-                    ChatPanel(chat_vm)
+                    ChatPanel()
 
                 with ui.tab_panel(documents).classes("pl-4 pt-0 pb-0 pr-4"):
                     rag_doc_list_vm = RagDocumentListViewModel()

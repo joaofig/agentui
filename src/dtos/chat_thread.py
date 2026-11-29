@@ -29,11 +29,12 @@ class ChatThreadDTO(BaseDTO):
         Returns:
             A populated chat thread DTO.
         """
+        content = data.get("content", [])
         return cls(
             chat_id=data.get("chat_id", 0),
             user_id=data.get("user_id", 0),
             title=data.get("title", ""),
-            content=data.get("content", []),
+            content=[ChatMessage.from_dict(msg) for msg in content],
             created_on=data.get("created_on", datetime.now().astimezone()),
             created_by=data.get("created_by", "admin"),
             updated_on=data.get("updated_on", datetime.now().astimezone()),
@@ -50,7 +51,7 @@ class ChatThreadDTO(BaseDTO):
             "chat_id": self.chat_id,
             "user_id": self.user_id,
             "title": self.title,
-            "content": self.content,
+            "content": [msg.to_dict() for msg in self.content],
             "created_on": self.created_on,
             "created_by": self.created_by,
             "updated_on": self.updated_on,
