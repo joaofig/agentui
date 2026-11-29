@@ -6,7 +6,8 @@ A browser-based AI agent application built with NiceGUI, Haystack, PostgreSQL, a
 
 - Streamed chat with current-time, Mojeek web-search, knowledge-base, and skill
   tools.
-- PostgreSQL-backed, per-user chat threads.
+- Per-user chat threads in a sidebar next to the chat, persisted to PostgreSQL
+  after each agent reply and restored when selected.
 - Organization-scoped document and skill management. Admin users also see the Admin tab.
 - PostgreSQL storage for accounts, documents, document chunks, and skills, with
   pgvector embeddings and PostgreSQL full-text search.
@@ -30,9 +31,20 @@ The repository's `Dockerfile` uses Python 3.14, matching the version declared in
 
 `db/postgres/create_table.sql` enables pgvector and creates a custom
 `rag_doc_chunk` table. Each chunk references a document and organization and
-stores its page, ordinal, text, 1536-dimensional embedding, generated text-search
-vector, and creation audit fields. It is not a Haystack `PgvectorDocumentStore`
-table.
+stores its start and end pages (`page_ini`, `page_end`), ordinal, text, word
+count, 1536-dimensional embedding, generated text-search vector, and creation
+audit fields. Chunks are deleted with their document. It is not a Haystack
+`PgvectorDocumentStore` table.
+
+During indexing, PDF paragraphs are extracted and merged into chunks of at least
+100 words (possibly spanning pages), and the merged chunks are embedded in a
+single batch request.
+
+## Chat threads
+
+`chat_thread` stores one row per conversation, keyed by user, with the full
+Haystack message history serialized as JSON in the `content` (`jsonb`) column.
+The thread list shows the current user's threads, newest first.
 
 The current indexing implementation extracts and indexes PDF content only.
 Office and OpenDocument uploads can be stored but are not indexed for search.
@@ -85,12 +97,23 @@ the embedding dimension, update the schema to match the model output as well.
 
 ## Current limitations
 
+- The chat thread sidebar's **New** button and **Delete** context-menu item are
+  not yet handled by its view model, so they currently have no effect.
+- A thread's title is taken from its first message, which is the system prompt,
+  so all threads currently share the same title.
+
 - The Skills tab stores skill descriptions and instructions, but the chat's
   in-memory skill store currently loads only the description as skill content;
   bundled skill files are not available to the chat agent.
 - Document indexing currently supports PDFs only. Uploading other supported
   formats stores the file for document management and thumbnail rendering, not
   knowledge-base search.
+
+## Tests
+
+```sh
+uv run pytest
+```
 
 ## Document downloads and thumbnails
 
