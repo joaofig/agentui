@@ -1,6 +1,5 @@
 import re
 from pathlib import Path
-from collections import Counter
 
 import pymupdf as fitz  # PyMuPDF
 from beartype import beartype
@@ -57,8 +56,10 @@ def extract_paragraphs(
                 continue
             para = clean_block(text)
             if len(para) >= min_chars:
-                paragraphs.append({
-                    "page": page.number + 1,
-                    "text": para,
-                })
+                paragraphs.append(
+                    {
+                        "page": page.number + 1,
+                        "text": para,
+                    }
+                )
     return paragraphs

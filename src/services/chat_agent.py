@@ -29,7 +29,8 @@ SYSTEM_PROMPT = (
     "Use markdown to format your response.\n"
     "When you use information from the websearch results, cite your sources "
     "using markdown links.\n"
-    "Also search the local knowledge base, and cite your sources using markdown links.\n"
+    "Also search the local knowledge base, and cite your sources "
+    "using markdown links.\n"
     "The markdown links should be formatted as "
     "'/api/organizations/{org_id}/rag-documents/{rag_doc_id}/download'.\n"
     "It is important that you cite accurately.\n"
@@ -79,7 +80,9 @@ def get_document_details(
     """Retrieve all content chunks and page details for a specific document
     by its ID."""
     rag_service = RagService()
-    return asyncio.run(rag_service.get_document_details_formatted(document_id=document_id))
+    return asyncio.run(
+        rag_service.get_document_details_formatted(document_id=document_id)
+    )
 
 
 class ChatAgent:

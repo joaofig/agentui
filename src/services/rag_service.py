@@ -1,25 +1,24 @@
 import asyncio
-from typing import List
 
 import pymupdf
 from beartype import beartype
 from loguru import logger
 
-from src.repositories.postgres.rag_document import RagDocumentRepository
-from src.services.text import count_words
 from src.dtos.rag_doc_chunk import RagDocumentChunkDTO
 from src.dtos.rag_document import RagDocumentDTO
 from src.dtos.search_hit import SearchHit
 from src.repositories.postgres.rag_doc_chunk import RagDocumentChunkRepository
+from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.services.embeddings import embed_query, embed_texts_async
 from src.services.pdf import extract_paragraphs
+from src.services.text import count_words
 
 
 @beartype
 def merge_chunks(
-        chunks: List[RagDocumentChunkDTO],
-        min_words: int = 100) -> List[RagDocumentChunkDTO]:
-    result: List[RagDocumentChunkDTO] = []
+    chunks: list[RagDocumentChunkDTO], min_words: int = 100
+) -> list[RagDocumentChunkDTO]:
+    result: list[RagDocumentChunkDTO] = []
 
     chunk = chunks[0]
     for next_chunk in chunks[1:]:
@@ -42,7 +41,8 @@ class RagService:
         doc: pymupdf.PdfDocument = pymupdf.open(stream=document.content, filetype="pdf")
         paragraphs = extract_paragraphs(doc)
 
-        # These are small chunks of text extracted from the PDF document, corresponding to individual paragraphs.
+        # These are small chunks of text extracted from the PDF document,
+        # corresponding to individual paragraphs.
         small_chunks = [
             RagDocumentChunkDTO(
                 rag_chunk_id=0,
@@ -60,12 +60,14 @@ class RagService:
         logger.info(f"Extracted {len(small_chunks)} small chunks from PDF")
 
         chunks = merge_chunks(small_chunks)
-        logger.info(f"Merged {len(small_chunks)} small chunks into {len(chunks)} large chunks")
+        logger.info(
+            f"Merged {len(small_chunks)} small chunks into {len(chunks)} large chunks"
+        )
 
         content_list = [str(chunk.content) for chunk in chunks]
         embedding_list = await embed_texts_async(content_list)
 
-        for chunk, embedding in zip(chunks, embedding_list):
+        for chunk, embedding in zip(chunks, embedding_list, strict=False):
             chunk.embedding = embedding
 
         ids = await self.repository.insert(chunks)
@@ -107,8 +109,7 @@ class RagService:
                 f"Hybrid search failed: {exc}. Attempting keyword-only search."
             )
             return await self.repository.search_keyword(
-                org_id=org_id,
-                query=cleaned_query, limit=limit
+                org_id=org_id, query=cleaned_query, limit=limit
             )
 
     @beartype

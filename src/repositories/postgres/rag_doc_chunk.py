@@ -1,6 +1,6 @@
 import builtins
 from collections.abc import Sequence
-from typing import LiteralString, List
+from typing import LiteralString
 
 from nicemvvm.tools.user import get_user_name
 
@@ -21,7 +21,8 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
 
         sql: LiteralString = """
         INSERT INTO rag_doc_chunk (
-            rag_doc_id, org_id, page_ini, page_end, ordinal, content, word_count, embedding, created_by
+            rag_doc_id, org_id, page_ini, page_end, ordinal, content, word_count,
+            embedding, created_by
         )
         VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, %s
@@ -95,7 +96,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
 
     async def search_keyword(
         self, org_id: int, query: str, limit: int = 5
-    ) -> List[SearchHit]:
+    ) -> builtins.list[SearchHit]:
         """Full-text and keyword search using PostgreSQL tsvector and ILIKE."""
         cleaned_query = query.strip()
         if not cleaned_query:
@@ -113,7 +114,9 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
                             c.ordinal,
                             c.content,
                             c.word_count,
-                            ts_rank_cd(c.tsv, plainto_tsquery('english', %s)) AS rank_score
+                            ts_rank_cd(
+                                c.tsv, plainto_tsquery('english', %s)
+                            ) AS rank_score
                 FROM        rag_doc_chunk c
                 JOIN        rag_document d ON c.rag_doc_id = d.rag_doc_id
                 WHERE       c.org_id = %s
@@ -130,8 +133,8 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
                 # cleaned_query,
                 # like_pattern,
                 # like_pattern,
-                limit
-             ),
+                limit,
+            ),
         )
 
         hits: list[SearchHit] = []
@@ -155,7 +158,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
 
     async def search_vector(
         self, org_id: int, query_embedding: Sequence[float], limit: int = 5
-    ) -> List[SearchHit]:
+    ) -> builtins.list[SearchHit]:
         """Vector similarity search using cosine distance with pgvector."""
         if not query_embedding:
             return []
@@ -207,7 +210,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
         query_embedding: Sequence[float] | None = None,
         limit: int = 5,
         rrf_k: int = 60,
-    ) -> List[SearchHit]:
+    ) -> builtins.list[SearchHit]:
         """Hybrid search combining keyword search and semantic vector search via RRF.
 
         Reciprocal Rank Fusion (RRF) formula:
