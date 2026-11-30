@@ -178,9 +178,9 @@ def index():
     """)
 
     context.client.content.classes("p-0")
-    ui.page_title("AI Agent")
+    ui.page_title("Document Agent")
     add_inactivity_timeout(300, logout)  # 5 minutes of inactivity
-    ui.navigate.to("/chat")
+    chat_view()
 
 
 app.add_static_file(

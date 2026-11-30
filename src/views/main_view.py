@@ -1,6 +1,6 @@
-from nicegui import app, ui
+from nicegui import app, ui, context
 from nicemvvm.tools.tasks import ManagedTasks
-from nicemvvm.tools.user import logout
+from nicemvvm.tools.user import logout, add_inactivity_timeout
 
 from src.viewmodels.rag_document_list import RagDocumentListViewModel
 from src.viewmodels.skill_list import SkillListViewModel
@@ -11,20 +11,24 @@ from src.views.skill_panel import SkillPanel
 
 
 def common_header() -> ui.column:
-    with ui.column().classes("w-full h-screen") as container:
-        with ui.row().classes("w-full flex-1"):
-            with ui.button(icon='menu').classes("text-xs").props("padding=xs"):
-                with ui.menu() as menu:
-                    ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat"))
-                    ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs"))
-                    ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills"))
-                    ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin"))
-                    ui.separator()
-                    ui.menu_item("Logout", on_click=logout)
+    context.client.content.classes("p-0")
+    ui.page_title("Document Agent")
+    add_inactivity_timeout(300, logout)  # 5 minutes of inactivity
+
+    with ui.column().classes("w-full h-screen p-4") as container:
+        with ui.row():
+            with ui.column():
+                with ui.button(icon="menu").classes("text-xs").props("padding=xs"):
+                    with ui.menu() as menu:
+                        ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat"))
+                        ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs"))
+                        ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills"))
+                        ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin"))
+                        ui.separator()
+                        ui.menu_item("Logout", on_click=logout)
+            with ui.column():
+                ui.label("Document Agent").classes("font-bold text-xl")
         ui.separator()
-        # with ui.row().classes("w-full flex-1 justify-end"):
-        #     with ui.button(text="Logout", on_click=logout).classes("text-xs mr-4 mt-2").props("padding=xs"):
-        #         ui.tooltip("Log Out")
     return container
 
 
