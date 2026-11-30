@@ -1,5 +1,6 @@
 from typing import Any
 
+from loguru import logger
 from nicegui import binding
 from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
@@ -24,10 +25,18 @@ class ChatThreadsViewModel(ViewModel):
 
     async def _on_call(self, msg: str, **kwargs) -> Any:
         match msg:
+            case "new":
+                await self.broadcast("chat", "new_thread")
+
             case "load":
                 await self.load()
+
             case "select":
-                thread = kwargs.get("thread")
-                if thread:
+                chat_id = kwargs.get("chat_id", 0)
+                user_id = kwargs.get("user_id", 0)
+                logger.info(f"Selecting thread with chat_id={chat_id} and user_id={user_id}")
+                if chat_id and user_id:
+                    thread = await self.repo.load(chat_id, user_id)
                     await self.broadcast("chat", "select_thread", thread=thread)
+
         return None
