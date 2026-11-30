@@ -1,6 +1,7 @@
 from functools import partial
 from loguru import logger
 from nicegui import ui
+from nicegui.events import ClickEventArguments
 from nicegui.observables import ObservableList
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
@@ -51,7 +52,7 @@ class ChatThreadsView(View):
                     # with ui.item_section().props("side"):
                     #     ui.icon("menu")
             with ui.context_menu():
-                ui.menu_item("Delete").props("dense")
+                ui.menu_item("Delete", on_click=self._delete_thread).props("dense")
 
 
     async def _new_thread(self):
@@ -63,12 +64,12 @@ class ChatThreadsView(View):
         self._update_list()
         # ManagedTasks().create(self.vm.call("select", chat_id=chat_id, user_id=user_id))
 
-    async def _delete_thread(self, thread: ChatThreadDTO):
+    async def _delete_thread(self, args: ClickEventArguments):
         confirm = DeleteWarningDialog(
-            f"Are you sure you want to delete the session '{thread.title}'?"
+            f"Are you sure you want to delete the thread?"
         )
         if confirm.show() == "delete":
-            await self.vm.call("delete", thread=thread)
+            await self.vm.call("delete", chat_id=self.chat_id)
 
     def _on_context_menu(self, chat_id: int):
         self.chat_id = chat_id

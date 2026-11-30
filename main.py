@@ -14,7 +14,7 @@ from src.models.user_account import UserAccountModel
 from src.routes.document_thumbnail import router as document_thumbnail_router
 from src.viewmodels.user_account import UserAccountViewModel
 from src.views.admin.dialogs.password_dialog import PasswordDialog
-from src.views.main_view import MainView
+from src.views.main_view import chat_view
 
 # Top-level static routes like /favicon.ico must be unrestricted; otherwise the
 # middleware redirects them to /login.
@@ -155,6 +155,11 @@ def logout():
     ui.navigate.to("/login")
 
 
+@ui.page("/chat")
+def chat():
+    chat_view()
+
+
 @ui.page("/")
 def index():
     ui.add_css("""
@@ -175,7 +180,7 @@ def index():
     context.client.content.classes("p-0")
     ui.page_title("AI Agent")
     add_inactivity_timeout(300, logout)  # 5 minutes of inactivity
-    MainView()
+    ui.navigate.to("/chat")
 
 
 app.add_static_file(

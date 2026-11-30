@@ -10,50 +10,48 @@ from src.views.rag_doc_panel import RagDocumentPanel
 from src.views.skill_panel import SkillPanel
 
 
-class MainView:
-    """Build the main application tabs and their views."""
+def common_header() -> ui.column:
+    with ui.column().classes("w-full h-screen") as container:
+        with ui.row().classes("w-full flex-1"):
+            with ui.button(icon='menu').classes("text-xs").props("padding=xs"):
+                with ui.menu() as menu:
+                    ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat"))
+                    ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs"))
+                    ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills"))
+                    ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin"))
+                    ui.separator()
+                    ui.menu_item("Logout", on_click=logout)
+        ui.separator()
+        # with ui.row().classes("w-full flex-1 justify-end"):
+        #     with ui.button(text="Logout", on_click=logout).classes("text-xs mr-4 mt-2").props("padding=xs"):
+        #         ui.tooltip("Log Out")
+    return container
 
-    def __init__(self) -> None:
-        """Create the main screen for the current user's role."""
+
+def chat_view():
+    with common_header():
+        ChatPanel()
+
+
+@ui.page("/docs")
+def docs_view():
+    with common_header():
+        rag_doc_list_vm = RagDocumentListViewModel()
+        RagDocumentPanel(rag_doc_list_vm)
+        ManagedTasks().create(rag_doc_list_vm.call("load"))
+
+
+@ui.page("/skills")
+def skills_view():
+    with common_header():
+        skill_list_vm = SkillListViewModel()
+        SkillPanel(skill_list_vm)
+        ManagedTasks().create(skill_list_vm.call("load"))
+
+
+@ui.page("/admin")
+def admin_view():
+    with common_header():
         user_role = app.storage.user.get("user_role", "User")
-
-        with ui.column().classes("w-full h-screen"):
-            with ui.row().classes("w-full flex-1"):
-                with ui.tabs().props("dense no-caps") as tabs:
-                    agent = ui.tab("Agent").classes("text-sky-800")
-                    documents = ui.tab("Documents").classes("text-sky-800")
-                    skills = ui.tab("Skills").classes("text-sky-800")
-                    admin = ui.tab("Admin").classes("text-sky-800")
-
-                    # Only visible to Admin users
-                    admin.set_visibility(user_role == "Admin")
-
-                with (
-                    ui.row().classes("w-full flex-1 justify-end"),
-                    (
-                        ui.button(text="Logout", on_click=logout)
-                        .classes("text-xs mr-4 mt-2")
-                        .props("padding=xs")
-                    ),
-                ):
-                    ui.tooltip("Log Out")
-
-            with ui.tab_panels(tabs, value=agent, animated=False).classes(
-                "h-full w-full"
-            ):
-                with ui.tab_panel(agent).classes("pl-4 pt-0 pb-0 pr-4"):
-                    ChatPanel()
-
-                with ui.tab_panel(documents).classes("pl-4 pt-0 pb-0 pr-4"):
-                    rag_doc_list_vm = RagDocumentListViewModel()
-                    RagDocumentPanel(rag_doc_list_vm)
-                    ManagedTasks().create(rag_doc_list_vm.call("load"))
-
-                with ui.tab_panel(skills).classes("pl-4 pt-0 pb-0 pr-4"):
-                    skill_list_vm = SkillListViewModel()
-                    SkillPanel(skill_list_vm)
-                    ManagedTasks().create(skill_list_vm.call("load"))
-
-                with ui.tab_panel(admin).classes("pl-4 pt-0 pb-0 pr-4"):
-                    if user_role == "Admin":
-                        AdminPanel()
+        if user_role == "Admin":
+            AdminPanel()

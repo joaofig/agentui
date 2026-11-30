@@ -39,4 +39,10 @@ class ChatThreadsViewModel(ViewModel):
                     thread = await self.repo.load(chat_id, user_id)
                     await self.broadcast("chat", "select_thread", thread=thread)
 
+            case "delete":
+                chat_id = kwargs.get("chat_id", 0)
+                if chat_id and self.user_id:
+                    await self.repo.delete(chat_id, self.user_id)
+                    await self.broadcast("chat", "delete_thread", chat_id=chat_id)
+
         return None
