@@ -116,7 +116,7 @@ async def embed_texts_async(
             )
         except Exception as e:  # noqa: BLE001 - fallback for any API error
             # Fallback without explicit dimensions if model doesn't support the
-            # dimensions parameter.
+            # dimensions' parameter.
             logger.error(e)
             response = await client.embeddings.create(
                 input=chunk,

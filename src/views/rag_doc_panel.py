@@ -43,11 +43,12 @@ class RagDocumentPanel(View):
                     ui.tooltip("Export to Excel")
 
                 with (
-                    ui.button(icon="refresh", on_click=self._on_load_documents)
-                    .classes("text-xs")
-                    .props("padding=xs")
+                    ui.button(icon="file_download", on_click=self._on_download)
+                        .bind_enabled(vm, "delete_enabled")
+                        .classes("text-xs")
+                        .props("padding=xs")
                 ):
-                    ui.tooltip("Refresh")
+                    ui.tooltip("Download selected document")
 
             with ui.column().classes("h-full flex-1"):
                 self.grid = RagDocumentGrid(vm)
@@ -76,7 +77,7 @@ class RagDocumentPanel(View):
         if result == "save":
             await self.vm.call("load", org_id=vm.org_id)
 
-    async def _on_load_documents(self) -> None:
+    async def _on_download(self) -> None:
         try:
             org_id = int(self.vm.get("org_id", 1))
         except TypeError, ValueError, OverflowError:
@@ -84,7 +85,9 @@ class RagDocumentPanel(View):
         if not org_id.is_integer() or org_id < 1:
             ui.notify("A valid organization ID is required.", type="negative")
             return
-        await self.vm.call("load", org_id=int(org_id))
+        rag_doc_id = self.vm.get("selected_id")
+        ui.navigate.to(f"/api/organizations/{org_id}/rag-documents/{rag_doc_id}/download")
+        # await self.vm.call("load", org_id=int(org_id))
 
     def _on_export_to_excel(self):
         documents = [r.to_dict() for r in self.vm.get("documents")]
