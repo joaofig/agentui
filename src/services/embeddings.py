@@ -2,6 +2,7 @@ import os
 from collections.abc import Sequence
 
 from beartype import beartype
+from loguru import logger
 from openai import AsyncOpenAI, OpenAI
 
 DEFAULT_EMBED_MODEL = (
@@ -67,7 +68,7 @@ def embed_texts(
         except Exception as e:  # noqa: BLE001 - fallback for any API error
             # Fallback without explicit dimensions if model doesn't support the
             # dimensions parameter.
-            print(e)
+            logger.error(e)
             response = client.embeddings.create(
                 input=chunk,
                 model=model,
@@ -116,7 +117,7 @@ async def embed_texts_async(
         except Exception as e:  # noqa: BLE001 - fallback for any API error
             # Fallback without explicit dimensions if model doesn't support the
             # dimensions parameter.
-            print(e)
+            logger.error(e)
             response = await client.embeddings.create(
                 input=chunk,
                 model=model,

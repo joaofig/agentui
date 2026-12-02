@@ -2,6 +2,7 @@ import builtins
 from collections.abc import Sequence
 from typing import LiteralString
 
+from loguru import logger
 from nicemvvm.tools.user import get_user_name
 
 from dtos.search_hit import SearchHit
@@ -53,7 +54,11 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
                         rag_chunk_id = res["rag_chunk_id"]
                         chunk.rag_chunk_id = rag_chunk_id
                         inserted_ids.append(rag_chunk_id)
+            await conn.commit()
+            await conn.close()
 
+        conn = await self.connect()
+        if conn:
             async with conn.cursor() as cur:
                 sql = """
                     UPDATE  rag_document 
@@ -101,7 +106,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
         cleaned_query = query.strip()
         if not cleaned_query:
             return []
-        print(f"Query: {cleaned_query}")
+        logger.info(f"Query: {cleaned_query}")
 
         # We use plainto_tsquery combined with ILIKE for robust matching
         sql = """
@@ -141,16 +146,16 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
         for row in rows:
             hits.append(
                 SearchHit(
-                    chunk_id=row[0],
-                    document_id=row[1],
-                    file_name=row[2],
-                    title=row[3],
-                    page_ini=row[4],
-                    page_end=row[5],
-                    ordinal=row[6],
-                    content=row[7],
-                    word_count=row[8],
-                    score=float(row[9]) if row[9] is not None else 0.0,
+                    chunk_id=row.get("rag_chunk_id", 0),
+                    document_id=row.get("rag_doc_id", 0),
+                    file_name=row.get("file_name", ""),
+                    title=row.get("title", ""),
+                    page_ini=row.get("page_ini", 0),
+                    page_end=row.get("page_end", 0),
+                    ordinal=row.get("ordinal", 0),
+                    content=row.get("content", ""),
+                    word_count=row.get("word_count", 0),
+                    score=row.get("score", 0.0),
                     search_type="keyword",
                 )
             )

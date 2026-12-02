@@ -68,7 +68,7 @@ class ChatThreadsView(View):
         confirm = DeleteWarningDialog(
             f"Are you sure you want to delete the thread?"
         )
-        if confirm.show() == "delete":
+        if await confirm.show() == "delete":
             await self.vm.call("delete", chat_id=self.chat_id)
 
     def _on_context_menu(self, chat_id: int):

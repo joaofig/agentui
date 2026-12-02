@@ -12,6 +12,7 @@ class UserAccountModel:
     def empty(cls) -> UserAccountDTO:
         return UserAccountDTO(
             user_id=0,
+            org_id=0,
             user_name="",
             pass_hash="",
             user_role="User",

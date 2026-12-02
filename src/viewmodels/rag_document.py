@@ -129,7 +129,6 @@ class RagDocumentViewModel(ViewModel):
             return False
 
         self.rag_doc_id = rag_doc_id
-        print(self.rag_doc_id)
         if self.content is None:
             return True
         return await repo.save_content(

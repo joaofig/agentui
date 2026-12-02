@@ -55,7 +55,6 @@ class ChatViewModel(ViewModel):
         return None
 
     async def _on_stream_reply(self, **kwargs):
-        # print(kwargs)
         if "chunk" in kwargs:
             chunk = cast(StreamingChunk, kwargs["chunk"])
             if chunk:

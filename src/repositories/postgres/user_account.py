@@ -11,7 +11,7 @@ class UserAccountRepository(PostgresRepositoryAsync):
 
     async def get_user(self, user_name: str, pass_hash: str) -> UserAccountDTO | None:
         sql: LiteralString = """
-        SELECT  user_id, user_name, pass_hash, user_role, change_pass,
+        SELECT  user_id, org_id, user_name, pass_hash, user_role, change_pass,
                 created_on, created_by, updated_on, updated_by
         FROM    user_account
         WHERE   user_name = %s AND pass_hash = %s
@@ -23,7 +23,7 @@ class UserAccountRepository(PostgresRepositoryAsync):
 
     async def list(self) -> builtins.list[UserAccountDTO]:
         sql: LiteralString = """
-        SELECT  user_id, user_name, pass_hash, user_role, change_pass,
+        SELECT  user_id, org_id, user_name, pass_hash, user_role, change_pass,
                 created_on, created_by, updated_on, updated_by
         FROM    user_account
         """
@@ -32,7 +32,7 @@ class UserAccountRepository(PostgresRepositoryAsync):
 
     async def load(self, user_id: int) -> UserAccountDTO | None:
         sql: LiteralString = """
-        SELECT  user_id, user_name, pass_hash, user_role, change_pass,
+        SELECT  user_id, org_id, user_name, pass_hash, user_role, change_pass,
                 created_on, created_by, updated_on, updated_by
         FROM    user_account
         WHERE   user_id = %s

@@ -139,7 +139,7 @@ class MojeekWebSearch:
         :returns: A dict with `documents` (one per result, snippet as content) and
             `links` (result URLs).
         """
-        print(query)
+        logger.info(f"Searching Mojeek for query: '{query}'")
         if not query or not query.strip():
             return {"documents": [], "links": []}
 

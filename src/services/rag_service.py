@@ -22,9 +22,8 @@ def merge_chunks(
 
     chunk = chunks[0]
     for next_chunk in chunks[1:]:
-        if chunk.word_count < min_words:
-            chunk = chunk.merge(next_chunk)
-        else:
+        chunk = chunk.merge(next_chunk)
+        if chunk.word_count > min_words:
             result.append(chunk)
             chunk = next_chunk
     result.append(chunk)
@@ -77,7 +76,6 @@ class RagService:
         match document.content_type:
             case "application/pdf":
                 await self._index_pdf(document)
-        pass
 
     @beartype
     async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:
@@ -97,24 +95,32 @@ class RagService:
                 "Falling back to keyword search."
             )
 
-        try:
-            return await self.repository.hybrid_search(
-                org_id=org_id,
-                query=cleaned_query,
-                query_embedding=query_embedding,
-                limit=limit,
-            )
-        except Exception as exc:  # noqa: BLE001 - degrade gracefully to keyword search
-            logger.error(
-                f"Hybrid search failed: {exc}. Attempting keyword-only search."
-            )
-            return await self.repository.search_keyword(
-                org_id=org_id, query=cleaned_query, limit=limit
-            )
+        return await self.repository.hybrid_search(
+            org_id=org_id,
+            query=cleaned_query,
+            query_embedding=query_embedding,
+            limit=limit,
+        )
+        #
+        # try:
+        #     return await self.repository.hybrid_search(
+        #         org_id=org_id,
+        #         query=cleaned_query,
+        #         query_embedding=query_embedding,
+        #         limit=limit,
+        #     )
+        # except Exception as exc:  # noqa: BLE001 - degrade gracefully to keyword search
+        #     logger.error(
+        #         f"Hybrid search failed: {exc}. Attempting keyword-only search."
+        #     )
+        #     return await self.repository.search_keyword(
+        #         org_id=org_id, query=cleaned_query, limit=limit
+        #     )
 
     @beartype
     def search_and_format(self, org_id: int, query: str, limit: int = 5) -> str:
         """Search the knowledge base and format findings as structured LLM context."""
+        logger.info(f"Searching knowledge base for query: '{query}'")
         hits = asyncio.run(self.search(org_id, query, limit=limit))
         if not hits:
             return (
@@ -128,7 +134,7 @@ class RagService:
         for i, hit in enumerate(hits, start=1):
             source_info = (
                 f"Document #{hit.document_id}: '{hit.title or hit.file_name}' "
-                f"(File: {hit.file_name}, Page: {hit.page})"
+                f"(File: {hit.file_name}, Pages: {hit.page_ini}/{hit.page_end})"
             )
             formatted_results.append(
                 f"[{i}] {source_info}\n"
@@ -148,7 +154,7 @@ class RagService:
         lines = [f"Document ID {document_id} Chunks ({len(chunks)}):"]
         for c in chunks:
             lines.append(
-                f"\n[Page {c.page_number}, Chunk #{c.ordinal}]:\n{c.content.strip()}"
+                f"\n[Pages {c.page_ini}/{c.page_end}, Chunk #{c.ordinal}]:\n{c.content.strip()}"
             )
         return "\n".join(lines)
 
@@ -157,7 +163,8 @@ class RagService:
         """Format the list of indexed documents in the database."""
         repository = RagDocumentRepository()
         docs = await repository.list(org_id)
-        if not docs:
+        if len(docs) == 0:
+            logger.info("No documents are currently indexed in the PostgreSQL knowledge base.")
             return (
                 "No documents are currently indexed in the PostgreSQL knowledge base."
             )
@@ -169,4 +176,6 @@ class RagService:
                 f"- ID: {d.rag_doc_id} | Title: '{d.title}' | File: '{d.file_name}' | "
                 f"Pages: {d.page_count} | Chunks: {d.chunk_count} | Status: {d.status}"
             )
-        return "\n".join(lines)
+        result = "\n".join(lines)
+        logger.info(result)
+        return result
