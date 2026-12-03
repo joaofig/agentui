@@ -26,6 +26,7 @@ dependencies = [
     "pymupdf>=2.1",
     "beartype>=0.23.1",
     "loguru>=0.8.0",
+    "monty-haystack>=3.0.0",
 ]
 
 [tool.ruff]

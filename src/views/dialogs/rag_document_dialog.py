@@ -29,6 +29,7 @@ class RagDocumentDialog(View):
         with ui.dialog() as dialog, ui.card().classes("w-120"):
             with ui.row().classes("w-full bg-gray-200 p-2"):
                 ui.label("Document Details").classes("text-base")
+            ui.spinner(size="lg").bind_visibility_from(vm, "busy")
 
             ui.input(label="Title").classes("w-full").props("dense").bind_value(
                 vm, "title"

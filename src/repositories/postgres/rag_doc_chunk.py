@@ -1,6 +1,6 @@
 import builtins
 from collections.abc import Sequence
-from typing import LiteralString
+from typing import LiteralString, List
 
 from loguru import logger
 from nicemvvm.tools.user import get_user_name
@@ -9,6 +9,21 @@ from dtos.search_hit import SearchHit
 from src.dtos.rag_doc_chunk import RagDocumentChunkDTO
 from src.repositories.postgres.base import PostgresRepositoryAsync
 
+
+def _search_hit_from_row(row: dict) -> SearchHit:
+    return SearchHit(
+        chunk_id=row.get("rag_chunk_id", 0),
+        document_id=row.get("rag_doc_id", 0),
+        file_name=row.get("file_name", ""),
+        title=row.get("title", ""),
+        page_ini=row.get("page_ini", 0),
+        page_end=row.get("page_end", 0),
+        ordinal=row.get("ordinal", 0),
+        content=row.get("content", ""),
+        word_count=row.get("word_count", 0),
+        score=row.get("score", 0.0),
+        search_type="keyword",
+    )
 
 class RagDocumentChunkRepository(PostgresRepositoryAsync):
     """PostgreSQL repository for `rag_document` records."""
@@ -141,29 +156,11 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
                 limit,
             ),
         )
-
-        hits: list[SearchHit] = []
-        for row in rows:
-            hits.append(
-                SearchHit(
-                    chunk_id=row.get("rag_chunk_id", 0),
-                    document_id=row.get("rag_doc_id", 0),
-                    file_name=row.get("file_name", ""),
-                    title=row.get("title", ""),
-                    page_ini=row.get("page_ini", 0),
-                    page_end=row.get("page_end", 0),
-                    ordinal=row.get("ordinal", 0),
-                    content=row.get("content", ""),
-                    word_count=row.get("word_count", 0),
-                    score=row.get("score", 0.0),
-                    search_type="keyword",
-                )
-            )
-        return hits
+        return [_search_hit_from_row(row) for row in rows]
 
     async def search_vector(
         self, org_id: int, query_embedding: Sequence[float], limit: int = 5
-    ) -> builtins.list[SearchHit]:
+    ) -> List[SearchHit]:
         """Vector similarity search using cosine distance with pgvector."""
         if not query_embedding:
             return []
@@ -189,24 +186,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
               """
         embeddings = list(query_embedding)
         rows = await self.execute_query(sql, (embeddings, org_id, embeddings, limit))
-        hits: list[SearchHit] = []
-        for row in rows:
-            hits.append(
-                SearchHit(
-                    chunk_id=row[0],
-                    document_id=row[1],
-                    file_name=row[2],
-                    title=row[3],
-                    page_ini=row[4],
-                    page_end=row[5],
-                    ordinal=row[6],
-                    content=row[7],
-                    word_count=row[8],
-                    score=float(row[9]) if row[9] is not None else 0.0,
-                    search_type="vector",
-                )
-            )
-        return hits
+        return [_search_hit_from_row(row) for row in rows]
 
     async def hybrid_search(
         self,
@@ -215,7 +195,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
         query_embedding: Sequence[float] | None = None,
         limit: int = 5,
         rrf_k: int = 60,
-    ) -> builtins.list[SearchHit]:
+    ) -> List[SearchHit]:
         """Hybrid search combining keyword search and semantic vector search via RRF.
 
         Reciprocal Rank Fusion (RRF) formula:

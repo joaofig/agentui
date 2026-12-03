@@ -1,4 +1,5 @@
 import asyncio
+from typing import List
 
 import pymupdf
 from beartype import beartype
@@ -78,7 +79,7 @@ class RagService:
                 await self._index_pdf(document)
 
     @beartype
-    async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:
+    async def search(self, org_id: int, query: str, limit: int = 5) -> List[SearchHit]:
         """Perform hybrid search with fallback to keyword search."""
         logger.info(f"Searching for '{query}'")
         if not query or not query.strip():

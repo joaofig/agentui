@@ -19,7 +19,7 @@ class ChatView(View):
                 self.chat_thread = ChatThreadView(vm, "w-full h-full")
 
             with splitter.after, ui.row().classes("w-full h-full"):
-                with ui.column().classes("flex-1 h-full"):
+                with ui.column().classes("flex-1 h-full pl-4"):
                     ui.textarea("").classes("w-full h-full").on(
                         "keydown.enter", self._send_prompt
                     ).props("clearable autofocus").bind_value(

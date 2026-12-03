@@ -41,7 +41,7 @@ class ChatThreadView(View):
                 chat_msg = cast(ChatMessage, message)
                 match chat_msg.role:
                     case ChatRole.USER:
-                        with ui.card():
+                        with ui.card().tight().classes("pl-4 pr-4 bg-sky-200"):
                             ui.markdown(chat_msg.text or "", extras=MD_EXTRAS)
 
                     case ChatRole.ASSISTANT:

@@ -28,6 +28,7 @@ class RagDocumentViewModel(ViewModel):
     created_by: str = ""
     updated_on: datetime = datetime.now()
     updated_by: str = ""
+    busy: bool = False
 
     def __post_init__(self) -> None:
         """Initialize base view-model behavior after dataclass construction."""
@@ -59,8 +60,9 @@ class RagDocumentViewModel(ViewModel):
                 document = self.to_dto()
                 if document.content:
                     # Index this document
+                    self.busy = True
                     background_tasks.create(self._index_document(document))
-                    # await self._index_document(document)
+                    self.busy = False
 
             case "load":
                 if "rag_doc_id" in kwargs:
