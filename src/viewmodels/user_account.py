@@ -11,6 +11,9 @@ from src.models.user_account import UserAccountModel
 
 @binding.bindable_dataclass
 class UserAccountViewModel(ViewModel):
+    """View model for editing an individual user account."""
+
+    org_id: int = 0
     user_id: int = 0
     user_name: str = ""
     pass_hash: str = ""
@@ -24,10 +27,12 @@ class UserAccountViewModel(ViewModel):
     password_1: str = ""
     password_2: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Initialize base view-model behavior after dataclass construction."""
         super().__init__()
 
-    async def _on_call(self, msg: str, **kwargs) -> Any:
+    async def _on_call(self, msg: str, **kwargs: Any) -> Any:
+        """Handle copy, save, and load actions."""
         match msg:
             case "copy":
                 self.copy(kwargs.get("user"))
@@ -43,7 +48,13 @@ class UserAccountViewModel(ViewModel):
                         self.copy(u)
         return None
 
-    def copy(self, user: UserAccountDTO):
+    def copy(self, user: UserAccountDTO) -> None:
+        """Copy account and audit fields from a DTO.
+
+        Args:
+            user: Source account DTO.
+        """
+        self.org_id = user.org_id
         self.user_id = user.user_id
         self.user_name = user.user_name
         self.pass_hash = user.pass_hash
@@ -55,8 +66,14 @@ class UserAccountViewModel(ViewModel):
         self.updated_by = user.updated_by
 
     def to_dto(self) -> UserAccountDTO:
+        """Build an account DTO with the current fields and audit metadata.
+
+        Returns:
+            An account DTO populated from this view model.
+        """
         is_old = self.user_id > 0
         return UserAccountDTO(
+            org_id=self.org_id,
             user_id=self.user_id,
             user_name=self.user_name,
             pass_hash=self.pass_hash,
@@ -68,7 +85,8 @@ class UserAccountViewModel(ViewModel):
             change_pass=self.change_pass,
         )
 
-    async def save(self):
+    async def save(self) -> None:
+        """Hash the entered password and persist the account."""
         self.pass_hash = hash_password(self.password_1)
         user = self.to_dto()
         user.log_change(self.user_id)
