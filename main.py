@@ -3,14 +3,12 @@ import uuid
 from datetime import datetime
 
 from dotenv import load_dotenv
-from loguru import logger
 from nicegui import app, context, ui
 from nicemvvm.tools.user import record_user_activity
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import RedirectResponse
 
-from services.mojeek_search import logger
 from src.dtos.user_account import UserAccountDTO, hash_password
 from src.models.user_account import UserAccountModel
 from src.routes.document_thumbnail import router as document_thumbnail_router

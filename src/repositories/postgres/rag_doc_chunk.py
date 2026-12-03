@@ -1,6 +1,6 @@
 import builtins
 from collections.abc import Sequence
-from typing import LiteralString, List
+from typing import LiteralString
 
 from loguru import logger
 from nicemvvm.tools.user import get_user_name
@@ -24,6 +24,7 @@ def _search_hit_from_row(row: dict) -> SearchHit:
         score=row.get("score", 0.0),
         search_type="keyword",
     )
+
 
 class RagDocumentChunkRepository(PostgresRepositoryAsync):
     """PostgreSQL repository for `rag_document` records."""
@@ -160,7 +161,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
 
     async def search_vector(
         self, org_id: int, query_embedding: Sequence[float], limit: int = 5
-    ) -> List[SearchHit]:
+    ) -> builtins.list[SearchHit]:
         """Vector similarity search using cosine distance with pgvector."""
         if not query_embedding:
             return []
@@ -195,7 +196,7 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
         query_embedding: Sequence[float] | None = None,
         limit: int = 5,
         rrf_k: int = 60,
-    ) -> List[SearchHit]:
+    ) -> builtins.list[SearchHit]:
         """Hybrid search combining keyword search and semantic vector search via RRF.
 
         Reciprocal Rank Fusion (RRF) formula:

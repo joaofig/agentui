@@ -2,8 +2,9 @@ import asyncio
 import os
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Annotated, List, Any
+from typing import Annotated, Any
 
+import pydantic_monty as pm
 from dotenv import load_dotenv
 from haystack.components.agents import Agent
 from haystack.components.generators.chat import OpenAIChatGenerator
@@ -15,9 +16,13 @@ from haystack_integrations.tools.monty import MontyPythonTool
 from haystack_integrations.tools.monty.python_tool import _format_output
 from nicemvvm.tools.messenger import Messenger
 from nicemvvm.tools.user import get_user_name
-
-import pydantic_monty as pm
-from pydantic_monty import CollectString, MontySyntaxError, MontyRuntimeError, MontyTypingError, MontyCrashedError
+from pydantic_monty import (
+    CollectString,
+    MontyCrashedError,
+    MontyRuntimeError,
+    MontySyntaxError,
+    MontyTypingError,
+)
 
 from dtos.chat_thread import ChatThreadDTO
 from services.chat_tools import get_current_time
@@ -79,9 +84,9 @@ class PythonTool(MontyPythonTool):
         error = None
         try:
             with pool.checkout(
-                    limits=self._resource_limits,
-                    type_check=self._type_check,
-                    type_check_stubs=self.type_check_stubs,
+                limits=self._resource_limits,
+                type_check=self._type_check,
+                type_check_stubs=self.type_check_stubs,
             ) as session:
                 result = session.feed_run(
                     code,
@@ -92,14 +97,22 @@ class PythonTool(MontyPythonTool):
         except (MontySyntaxError, MontyRuntimeError, MontyTypingError) as e:
             error = e.display()
         except MontyCrashedError as e:
-            # Code stuck inside a long-running builtin, such as a huge integer power, can't be interrupted by the
-            # sandbox's own time limit; the pool then kills the worker and replaces it.
+            # Code stuck inside a long-running builtin, such as a huge integer power,
+            # can't be interrupted by the sandbox's own time limit; the pool then
+            # kills the worker and replaces it.
             if e.timed_out:
-                error = f"TimeoutError: the code exceeded the time limit and the sandbox was stopped ({e})"
+                error = (
+                    "TimeoutError: the code exceeded the time limit and the sandbox "
+                    f"was stopped ({e})"
+                )
             else:
                 error = f"The sandbox process crashed and was restarted ({e})"
-        return _format_output(output=collector.output, result=result, error=error, max_chars=self._max_output_chars)
-
+        return _format_output(
+            output=collector.output,
+            result=result,
+            error=error,
+            max_chars=self._max_output_chars,
+        )
 
 
 @tool
