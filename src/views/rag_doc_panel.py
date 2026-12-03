@@ -44,9 +44,9 @@ class RagDocumentPanel(View):
 
                 with (
                     ui.button(icon="file_download", on_click=self._on_download)
-                        .bind_enabled(vm, "delete_enabled")
-                        .classes("text-xs")
-                        .props("padding=xs")
+                    .bind_enabled(vm, "delete_enabled")
+                    .classes("text-xs")
+                    .props("padding=xs")
                 ):
                     ui.tooltip("Download selected document")
 
@@ -86,7 +86,9 @@ class RagDocumentPanel(View):
             ui.notify("A valid organization ID is required.", type="negative")
             return
         rag_doc_id = self.vm.get("selected_id")
-        ui.navigate.to(f"/api/organizations/{org_id}/rag-documents/{rag_doc_id}/download")
+        ui.navigate.to(
+            f"/api/organizations/{org_id}/rag-documents/{rag_doc_id}/download"
+        )
         # await self.vm.call("load", org_id=int(org_id))
 
     def _on_export_to_excel(self):

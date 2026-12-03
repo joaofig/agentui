@@ -38,6 +38,9 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 [tool.ruff.format]
 quote-style = "double"
 
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+
 [tool.uv.sources]
 nicemvvm = { path = "../nicemvvm", editable = true }
 

@@ -1,5 +1,4 @@
 import asyncio
-from typing import List
 
 import pymupdf
 from beartype import beartype
@@ -79,7 +78,7 @@ class RagService:
                 await self._index_pdf(document)
 
     @beartype
-    async def search(self, org_id: int, query: str, limit: int = 5) -> List[SearchHit]:
+    async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:
         """Perform hybrid search with fallback to keyword search."""
         logger.info(f"Searching for '{query}'")
         if not query or not query.strip():
@@ -155,7 +154,8 @@ class RagService:
         lines = [f"Document ID {document_id} Chunks ({len(chunks)}):"]
         for c in chunks:
             lines.append(
-                f"\n[Pages {c.page_ini}/{c.page_end}, Chunk #{c.ordinal}]:\n{c.content.strip()}"
+                f"\n[Pages {c.page_ini}/{c.page_end}, Chunk #{c.ordinal}]:\n"
+                f"{c.content.strip()}"
             )
         return "\n".join(lines)
 
@@ -165,7 +165,9 @@ class RagService:
         repository = RagDocumentRepository()
         docs = await repository.list(org_id)
         if len(docs) == 0:
-            logger.info("No documents are currently indexed in the PostgreSQL knowledge base.")
+            logger.info(
+                "No documents are currently indexed in the PostgreSQL knowledge base."
+            )
             return (
                 "No documents are currently indexed in the PostgreSQL knowledge base."
             )

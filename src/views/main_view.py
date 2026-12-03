@@ -1,6 +1,6 @@
-from nicegui import app, ui, context
+from nicegui import app, context, ui
 from nicemvvm.tools.tasks import ManagedTasks
-from nicemvvm.tools.user import logout, add_inactivity_timeout
+from nicemvvm.tools.user import add_inactivity_timeout, logout
 
 from src.viewmodels.rag_document_list import RagDocumentListViewModel
 from src.viewmodels.skill_list import SkillListViewModel
@@ -17,15 +17,17 @@ def common_header() -> ui.column:
 
     with ui.column().classes("w-full h-screen p-4") as container:
         with ui.row():
-            with ui.column():
-                with ui.button(icon="menu").classes("text-xs").props("padding=xs"):
-                    with ui.menu() as menu:
-                        ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat"))
-                        ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs"))
-                        ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills"))
-                        ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin"))
-                        ui.separator()
-                        ui.menu_item("Logout", on_click=logout)
+            with (
+                ui.column(),
+                ui.button(icon="menu").classes("text-xs").props("padding=xs"),
+                ui.menu(),
+            ):
+                ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat"))
+                ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs"))
+                ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills"))
+                ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin"))
+                ui.separator()
+                ui.menu_item("Logout", on_click=logout)
             with ui.column():
                 ui.label("Document Agent").classes("font-bold text-xl")
         ui.separator()

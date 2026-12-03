@@ -34,7 +34,9 @@ class ChatThreadsViewModel(ViewModel):
             case "select":
                 chat_id = kwargs.get("chat_id", 0)
                 user_id = kwargs.get("user_id", 0)
-                logger.info(f"Selecting thread with chat_id={chat_id} and user_id={user_id}")
+                logger.info(
+                    f"Selecting thread with chat_id={chat_id} and user_id={user_id}"
+                )
                 if chat_id and user_id:
                     thread = await self.repo.load(chat_id, user_id)
                     await self.broadcast("chat", "select_thread", thread=thread)
