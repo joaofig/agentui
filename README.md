@@ -1,132 +1,97 @@
-# agentui
+# AgentUI
 
-A browser-based AI agent application built with NiceGUI, Haystack, PostgreSQL, and OpenAI-compatible models.
-
-## Features
-
-- Streamed chat with current-time, Mojeek web-search, knowledge-base, and skill
-  tools.
-- Per-user chat threads in a sidebar next to the chat, persisted to PostgreSQL
-  after each agent reply and restored when selected.
-- Organization-scoped document and skill management. Admin users also see the Admin tab.
-- PostgreSQL storage for accounts, documents, document chunks, and skills, with
-  pgvector embeddings and PostgreSQL full-text search.
-- Original documents can be downloaded, and thumbnails can be rendered for
-  PDFs, Microsoft Office formats, and OpenDocument formats.
-- Login with a five-minute inactivity timeout.
+AgentUI is a NiceGUI web application for authenticated AI chat, document-backed research, and reusable skills. Chat conversations, user accounts, skills, and document knowledge are persisted in PostgreSQL; the agent can combine web search, Python execution, and the local document index when answering questions.
 
 ## Requirements
 
-- Python 3.14 or newer and [`uv`](https://docs.astral.sh/uv/).
-- PostgreSQL with the `pgvector` extension available.
-- An OpenAI-compatible API key and, optionally, a compatible API base URL.
-- A Mojeek Search API key for the agent's web-search tool.
-- LibreOffice Writer, Calc, and Impress to render Office and OpenDocument
-  thumbnails. PDF thumbnails use PyMuPDF and do not require LibreOffice.
+- Python 3.14 or newer
+- [`uv`](https://docs.astral.sh/uv/)
+- Docker or Podman
+- An OpenAI-compatible chat and embedding service for AI features
+- A Mojeek API key for web search
+- The sibling `nicemvvm` checkout described below
 
-The repository's `Dockerfile` uses Python 3.14, matching the version declared in
-`pyproject.toml`.
+## Development setup
 
-## RAG document chunks
+### Install the project
 
-`db/postgres/create_table.sql` enables pgvector and creates a custom
-`rag_doc_chunk` table. Each chunk references a document and organization and
-stores its start and end pages (`page_ini`, `page_end`), ordinal, text, word
-count, 1536-dimensional embedding, generated text-search vector, and creation
-audit fields. Chunks are deleted with their document. It is not a Haystack
-`PgvectorDocumentStore` table.
+`pyproject.toml` configures `nicemvvm` as an editable local dependency at `../nicemvvm`. From the AgentUI repository root, clone or otherwise make that project available at the sibling path, then sync the environment:
 
-During indexing, PDF paragraphs are extracted and merged into chunks of at least
-100 words (possibly spanning pages), and the merged chunks are embedded in a
-single batch request.
+```sh
+git clone https://github.com/joaofig/nicemvvm.git ../nicemvvm
+uv sync
+```
 
-## Chat threads
+If the sibling checkout already exists, skip the clone command. Run application and test commands from this repository root.
 
-`chat_thread` stores one row per conversation, keyed by user, with the full
-Haystack message history serialized as JSON in the `content` (`jsonb`) column.
-The thread list shows the current user's threads, newest first.
+### Start PostgreSQL in a container
 
-The current indexing implementation extracts and indexes PDF content only.
-Office and OpenDocument uploads can be stored but are not indexed for search.
-The agent's knowledge-base tools provide hybrid vector and PostgreSQL full-text
-search, with keyword-only fallback if embedding generation or hybrid search
-fails, and can list indexed documents and retrieve a document's chunks.
+The database schema requires the `vector` extension. Start a PostgreSQL 17 image that includes pgvector and retain its data in a named Docker volume:
 
-## Configuration
+```sh
+docker run --name agentui-postgres \
+  --restart unless-stopped \
+  -e POSTGRES_DB=agentui \
+  -e POSTGRES_USER=agentui \
+  -e POSTGRES_PASSWORD=dev-password \
+  -p 5434:5432 \
+  -v agentui-postgres:/var/lib/postgresql/data \
+  -d pgvector/pgvector:pg17-trixie
+```
 
-Set these environment variables in your shell or a `.env` file in the project root:
+The published port is `5434` on the host and `5432` inside the container. Create a repository-root `.env` file with the local connection and service settings:
 
-| Variable | Required | Default / purpose |
-| --- | --- | --- |
-| `OPENAI_API_KEY` | Yes | API key used by the chat and embedding clients. |
-| `OPENAI_API_URL` | No | Base URL for the OpenAI-compatible API. |
-| `AGENT_CHAT_MODEL` | No | Chat model; defaults to `Qwen/Qwen3.8-27B`. |
-| `MOJEEK_API_KEY` | Yes for web search | API key for the configured Mojeek web-search tool. |
-| `POSTGRES_URL` | One connection option required | Full PostgreSQL connection URL. Alternatively, set `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`; `POSTGRES_HOST` defaults to `localhost` and `POSTGRES_PORT` to `5432`. |
-| `AGENT_EMBED_MODEL` | No | Embedding model; falls back to `EMBEDDING_MODEL`, then `qwen3-embedding-8b`. |
-| `AGENT_EMBED_DIM` | No | Embedding dimension; falls back to `EMBEDDING_DIM`, then `1536`. Must match the database vector column. |
-| `PORT` | No | HTTP port; defaults to `8080`. |
+```dotenv
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5434
+POSTGRES_DB=agentui
+POSTGRES_USER=agentui
+POSTGRES_PASSWORD=dev-password
 
-The schema declares `rag_doc_chunk.embedding` as `vector(1536)`. If you change
-the embedding dimension, update the schema to match the model output as well.
+OPENAI_API_KEY=replace-with-your-provider-key
+# Optional; set this for an OpenAI-compatible endpoint other than the default.
+OPENAI_API_URL=https://your-provider.example/v1
+AGENT_CHAT_MODEL=Qwen/Qwen3.8-27B
+MOJEEK_API_KEY=replace-with-your-mojeek-key
+```
 
-## Setup and run
+Use a model name and endpoint supported by your provider. `OPENAI_API_KEY` and the model service are needed for chat and embeddings; `MOJEEK_API_KEY` enables the web-search tool. Embeddings default to `qwen3-embedding-8b` with 1536 dimensions. If overriding them, set `AGENT_EMBED_MODEL` and `AGENT_EMBED_DIM` in the process environment before starting the app; the schema's vector dimension must match. The application also accepts `POSTGRES_URL` instead of the individual PostgreSQL variables. If `POSTGRES_URL` is unset, `POSTGRES_HOST` defaults to `localhost` and `POSTGRES_PORT` defaults to `5432`; database name, user, and password must still be provided.
 
-1. Create a PostgreSQL database with `pgvector` available and configure the
-   variables described above. For example, when using a connection URL, set
-   `POSTGRES_URL`.
-2. **Only for a new, disposable database**, apply the schema:
+Initialize a new development database from the schema file:
 
-   ```sh
-   psql "$POSTGRES_URL" -f db/postgres/create_table.sql
-   ```
+```sh
+docker exec -i agentui-postgres psql -U agentui -d agentui < db/postgres/create_table.sql
+```
 
-   **Warning:** this script drops and recreates several tables with `CASCADE`;
-   it deletes existing application data. Back up any database you intend to
-   keep, and do not run this as a routine migration.
-3. Install the project and start the application:
+**Warning:** `db/postgres/create_table.sql` drops and recreates application tables (with `CASCADE`) and seeds development data. Use it only with a fresh/disposable database or after backing up data. It enables pgvector and creates a 1536-dimensional embedding column; keep `AGENT_EMBED_DIM=1536` unless you also change the database schema and use a model that returns the matching dimension. The seed includes the `admin` account with password `ai-agent`; this is for local development only and must not be used in a shared or production environment.
 
-   ```sh
-   uv sync
-   uv run main.py
-   ```
+### Run the application
 
-4. Open `http://localhost:8080`. The schema seeds an `admin` account with the
-   password `ai-agent`; change this password before exposing the application
-   beyond a local test environment.
+```sh
+uv run main.py
+```
 
-## Current limitations
+Open <http://localhost:8080>. The app listens on port `8080` by default; set `PORT` to use another port. Sign in with the seeded `admin` / `ai-agent` credentials after initializing the schema.
 
-- The chat thread sidebar's **New** button and **Delete** context-menu item are
-  not yet handled by its view model, so they currently have no effect.
-- A thread's title is taken from its first message, which is the system prompt,
-  so all threads currently share the same title.
-
-- The Skills tab stores skill descriptions and instructions, but the chat's
-  in-memory skill store currently loads only the description as skill content;
-  bundled skill files are not available to the chat agent.
-- Document indexing currently supports PDFs only. Uploading other supported
-  formats stores the file for document management and thumbnail rendering, not
-  knowledge-base search.
-
-## Tests
+Useful project commands:
 
 ```sh
 uv run pytest
 ```
 
-## Document downloads and thumbnails
+The `Makefile` also defines `test`, `check`, and `format` targets.
 
-`GET /api/organizations/{org_id}/rag-documents/{rag_doc_id}/download` returns the
-original document as a download, using its stored filename and media type. The
-agent uses this route when citing local knowledge-base documents.
+## Application architecture
 
-`GET /api/organizations/{org_id}/rag-documents/{rag_doc_id}/thumbnail` renders the
-first page of a supported PDF, Microsoft Office, or OpenDocument file as an image.
-The default response is a 64-by-64 JPEG; `format=png` selects PNG, and `width` and
-`height` independently set the output canvas dimensions (each from 1 to 1024 pixels).
+The project separates the NiceGUI interface and its state coordination from application services and PostgreSQL persistence:
 
-For example,
-`/api/organizations/1/rag-documents/42/thumbnail?format=png&width=128&height=96`
-returns a padded 128-by-96 PNG. LibreOffice Writer, Calc, and Impress must be
-installed for Office and OpenDocument conversions; PDF thumbnails use PyMuPDF.
+- **Application entry and access control — `main.py`:** Loads environment configuration, starts NiceGUI, mounts the document router, provides the login page, and restricts application pages to authenticated sessions. Session inactivity triggers logout.
+- **Page composition and UI — `src/views/`:** `src/views/main_view.py` assembles the chat, documents, skills, and admin pages. The remaining view components implement the panels, grids, dialogs, and chat/thread display.
+- **UI state and actions — `src/viewmodels/`:** View models use `nicemvvm` and NiceGUI bindings to coordinate UI state, asynchronous actions, and messages between components. For example, `ChatViewModel` streams agent replies and persists the resulting conversation.
+- **Data contracts and models — `src/dtos/` and `src/models/`:** DTOs carry account, conversation, skill, and document data between layers; models provide domain-facing operations.
+- **Persistence — `src/repositories/postgres/`:** Psycopg clients and table-specific repositories read and write users, chat threads, skills, documents, and document chunks. Database connection settings are centralized in `src/repositories/postgres/client.py`.
+- **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with a chat model and tools for Mojeek web search, current time, limited Python execution, skills, and knowledge-base lookup. `RagService` extracts PDF text, groups it into chunks, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals. Other services handle PDF/text processing, user context, and document thumbnails.
+- **HTTP document endpoints — `src/routes/document_thumbnail.py`:** Exposes organization-scoped routes to download stored documents and render thumbnails. Office-document thumbnail rendering depends on a LibreOffice runtime; the project Dockerfile installs LibreOffice for its container image.
+- **Database definition — `db/postgres/create_table.sql`:** Defines organizations, users, chat threads, skills, documents, chunks, and their indexes, including the pgvector and full-text search support used by retrieval.
+
+A typical chat request moves from the NiceGUI view through its view model to `ChatAgent`; the agent invokes tools as needed, with repositories and services accessing PostgreSQL and external APIs. Document ingestion follows the document UI and view model into `RagService`, which stores the source document and its searchable chunks for later retrieval by chat.
