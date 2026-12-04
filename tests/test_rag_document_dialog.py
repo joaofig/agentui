@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import AsyncMock, Mock, call, patch
 
 from src.views.dialogs.rag_document_dialog import (
     DOCUMENT_CONTENT_TYPES,
@@ -36,6 +37,96 @@ class RagDocumentDialogTests(unittest.TestCase):
             RagDocumentDialog._content_type_for_filename("A Book.EPUB"),
             "application/epub+zip",
         )
+
+
+class RagDocumentDialogSaveTests(unittest.IsolatedAsyncioTestCase):
+    def create_dialog(
+        self, rag_doc_id: int = 0
+    ) -> tuple[RagDocumentDialog, Mock, dict[str, object]]:
+        """Create a dialog with valid fields and a mock view model."""
+        values: dict[str, object] = {
+            "rag_doc_id": rag_doc_id,
+            "org_id": 1,
+            "title": "A document",
+            "language": "EN",
+            "file_name": "document.pdf",
+            "content_type": "application/pdf",
+            "content": b"document bytes",
+        }
+        vm = Mock()
+        vm.get.side_effect = lambda name, default=None: values.get(name, default)
+        vm.set.side_effect = lambda name, value: values.__setitem__(name, value)
+        vm.call = AsyncMock()
+
+        dialog = RagDocumentDialog.__new__(RagDocumentDialog)
+        dialog.vm = vm
+        dialog.dialog = Mock()
+        return dialog, vm, values
+
+    async def test_save_rejects_an_existing_new_document(self) -> None:
+        """Do not save or close when the repository finds a duplicate."""
+        dialog, vm, _ = self.create_dialog()
+        vm.call.return_value = True
+
+        with patch("src.views.dialogs.rag_document_dialog.ui.notify") as notify:
+            await dialog.save()
+
+        vm.call.assert_awaited_once_with(
+            "exists",
+            title="A document",
+            file_name="document.pdf",
+            content_type="application/pdf",
+        )
+        notify.assert_called_once_with(
+            "A document with these details already exists.", type="negative"
+        )
+        dialog.dialog.submit.assert_not_called()
+
+    async def test_save_persists_a_new_document_when_no_duplicate_exists(self) -> None:
+        """Save and close a new document when no duplicate exists."""
+        dialog, vm, _ = self.create_dialog()
+        vm.call.side_effect = [False, None]
+
+        with patch("src.views.dialogs.rag_document_dialog.ui.notify"):
+            await dialog.save()
+
+        self.assertEqual(
+            vm.call.await_args_list,
+            [
+                call(
+                    "exists",
+                    title="A document",
+                    file_name="document.pdf",
+                    content_type="application/pdf",
+                ),
+                call("save"),
+            ],
+        )
+        dialog.dialog.submit.assert_called_once_with("save")
+
+    async def test_save_skips_duplicate_lookup_for_existing_document(self) -> None:
+        """Update an existing document without checking for a duplicate."""
+        dialog, vm, _ = self.create_dialog(rag_doc_id=12)
+
+        with patch("src.views.dialogs.rag_document_dialog.ui.notify"):
+            await dialog.save()
+
+        vm.call.assert_awaited_once_with("save")
+        dialog.dialog.submit.assert_called_once_with("save")
+
+    async def test_save_keeps_dialog_open_when_duplicate_lookup_fails(self) -> None:
+        """Report a lookup failure and leave the dialog open without saving."""
+        dialog, vm, _ = self.create_dialog()
+        vm.call.side_effect = RuntimeError("database unavailable")
+
+        with patch("src.views.dialogs.rag_document_dialog.ui.notify") as notify:
+            await dialog.save()
+
+        vm.call.assert_awaited_once()
+        notify.assert_called_once_with(
+            "The document could not be saved: database unavailable", type="negative"
+        )
+        dialog.dialog.submit.assert_not_called()
 
 
 if __name__ == "__main__":

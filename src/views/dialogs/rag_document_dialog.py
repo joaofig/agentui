@@ -138,6 +138,16 @@ class RagDocumentDialog(View):
         self.vm.set("language", language)
         self.vm.set("org_id", int(org_id))
         try:
+            if self.vm.get("rag_doc_id", 0) == 0 and await self.vm.call(
+                "exists",
+                title=title,
+                file_name=file_name,
+                content_type=self.vm.get("content_type", ""),
+            ):
+                ui.notify(
+                    "A document with these details already exists.", type="negative"
+                )
+                return
             await self.vm.call("save")
         except Exception as ex:
             ui.notify(f"The document could not be saved: {ex}", type="negative")
