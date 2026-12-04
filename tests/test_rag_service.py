@@ -1,7 +1,9 @@
 import io
 import threading
 import unittest
+import zipfile
 from unittest.mock import AsyncMock, patch
+from xml.sax.saxutils import escape
 
 import pymupdf
 from docx import Document
@@ -73,6 +75,44 @@ def _epub_bytes(section_texts: tuple[str | None, ...]) -> bytes:
     stream = io.BytesIO()
     epub.write_epub(stream, book)
     return stream.getvalue()
+
+
+def _opendocument_bytes(mime_type: str, body_xml: str) -> bytes:
+    xml_content = f"""<office:document-content
+        xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+        xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+        xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0">
+      <office:body>{body_xml}</office:body>
+    </office:document-content>"""
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w") as archive:
+        archive.writestr("mimetype", mime_type, compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", xml_content)
+    return stream.getvalue()
+
+
+def _odt_bytes(paragraphs: tuple[str, ...]) -> bytes:
+    paragraph_xml = "".join(f"<text:p>{escape(text)}</text:p>" for text in paragraphs)
+    return _opendocument_bytes(
+        "application/vnd.oasis.opendocument.text",
+        f"<office:text>{paragraph_xml}</office:text>",
+    )
+
+
+def _odp_bytes(slide_texts: tuple[str | None, ...]) -> bytes:
+    slide_xml = "".join(
+        "<draw:page />"
+        if text is None
+        else (
+            "<draw:page><draw:frame><draw:text-box><text:p>"
+            f"{escape(text)}</text:p></draw:text-box></draw:frame></draw:page>"
+        )
+        for text in slide_texts
+    )
+    return _opendocument_bytes(
+        "application/vnd.oasis.opendocument.presentation",
+        f"<office:presentation>{slide_xml}</office:presentation>",
+    )
 
 
 class RagServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -444,6 +484,205 @@ class RagServiceTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "src.services.rag_service.extract_epub_sections",
+                side_effect=record_parser_thread,
+            ),
+            patch("src.services.rag_service.embed_texts_async", new_callable=AsyncMock),
+            patch.object(service.repository, "insert", new_callable=AsyncMock),
+        ):
+            await service.index_document(document)
+
+        self.assertEqual(len(parser_threads), 1)
+        self.assertNotEqual(parser_threads[0], event_loop_thread)
+
+    async def test_indexes_odt_paragraphs_with_unknown_page_metadata(self) -> None:
+        """Store normalized Writer paragraphs through the shared chunk flow."""
+        service = RagService()
+        paragraph = "Writer paragraphs use the shared indexing workflow."
+        document = RagDocumentDTO(
+            rag_doc_id=51,
+            org_id=13,
+            file_name="writer.odt",
+            content_type="application/vnd.oasis.opendocument.text",
+            content=_odt_bytes((paragraph,)),
+        )
+        embeddings = AsyncMock(return_value=[[0.4, 0.6]])
+
+        with (
+            patch("src.services.rag_service.embed_texts_async", embeddings),
+            patch.object(
+                service.repository, "insert", new_callable=AsyncMock
+            ) as insert_chunks,
+        ):
+            await service.index_document(document)
+
+        embeddings.assert_awaited_once_with([paragraph])
+        insert_chunks.assert_awaited_once()
+        self.assertEqual(insert_chunks.await_args.kwargs, {})
+        (chunk,) = insert_chunks.await_args.args[0]
+        self.assertEqual(
+            (
+                chunk.rag_doc_id,
+                chunk.org_id,
+                chunk.page_ini,
+                chunk.page_end,
+                chunk.ordinal,
+                chunk.content,
+                chunk.word_count,
+                chunk.embedding,
+            ),
+            (51, 13, 0, 0, 0, paragraph, 7, [0.4, 0.6]),
+        )
+
+    async def test_rejects_odt_without_eligible_paragraphs_before_indexing(
+        self,
+    ) -> None:
+        """Reject invalid or ineligible Writer content without side effects."""
+        invalid_contents = (None, b"not an ODT archive", _odt_bytes(("short",)))
+        for content in invalid_contents:
+            with self.subTest(content=content):
+                service = RagService()
+                document = RagDocumentDTO(
+                    content_type="application/vnd.oasis.opendocument.text",
+                    content=content,
+                )
+                embeddings = AsyncMock()
+
+                with (
+                    patch("src.services.rag_service.embed_texts_async", embeddings),
+                    patch.object(
+                        service.repository,
+                        "insert",
+                        new_callable=AsyncMock,
+                    ) as insert_chunks,
+                    self.assertRaisesRegex(ValueError, "ODT"),
+                ):
+                    await service.index_document(document)
+
+                embeddings.assert_not_awaited()
+                insert_chunks.assert_not_awaited()
+
+    async def test_parses_odt_off_the_event_loop_thread(self) -> None:
+        """Run synchronous Writer parsing outside the event-loop thread."""
+        service = RagService()
+        document = RagDocumentDTO(
+            content_type="application/vnd.oasis.opendocument.text",
+            content=_odt_bytes(("A Writer paragraph containing enough text.",)),
+        )
+        event_loop_thread = threading.get_ident()
+        parser_threads: list[int] = []
+        extract_paragraphs = rag_service_module.extract_odt_paragraphs
+
+        def record_parser_thread(content: bytes) -> list[dict[str, int | str]]:
+            parser_threads.append(threading.get_ident())
+            return extract_paragraphs(content)
+
+        with (
+            patch(
+                "src.services.rag_service.extract_odt_paragraphs",
+                side_effect=record_parser_thread,
+            ),
+            patch("src.services.rag_service.embed_texts_async", new_callable=AsyncMock),
+            patch.object(service.repository, "insert", new_callable=AsyncMock),
+        ):
+            await service.index_document(document)
+
+        self.assertEqual(len(parser_threads), 1)
+        self.assertNotEqual(parser_threads[0], event_loop_thread)
+
+    async def test_indexes_odp_slides_separately_with_complete_slide_count(
+        self,
+    ) -> None:
+        """Store separate Impress slide chunks and preserve blank slide positions."""
+        service = RagService()
+        first_text = "First Impress slide text."
+        third_text = "Third slide text retains its position."
+        document = RagDocumentDTO(
+            rag_doc_id=52,
+            org_id=14,
+            file_name="presentation.odp",
+            content_type="application/vnd.oasis.opendocument.presentation",
+            content=_odp_bytes((first_text, None, third_text, None)),
+        )
+        embeddings = AsyncMock(return_value=[[0.1, 0.2], [0.3, 0.4]])
+
+        with (
+            patch("src.services.rag_service.embed_texts_async", embeddings),
+            patch.object(
+                service.repository, "insert", new_callable=AsyncMock
+            ) as insert_chunks,
+        ):
+            await service.index_document(document)
+
+        embeddings.assert_awaited_once_with([first_text, third_text])
+        insert_chunks.assert_awaited_once()
+        self.assertEqual(insert_chunks.await_args.kwargs, {"page_count": 4})
+        chunks = insert_chunks.await_args.args[0]
+        self.assertEqual(
+            [
+                (
+                    chunk.rag_doc_id,
+                    chunk.org_id,
+                    chunk.page_ini,
+                    chunk.page_end,
+                    chunk.ordinal,
+                    chunk.content,
+                    chunk.word_count,
+                    chunk.embedding,
+                )
+                for chunk in chunks
+            ],
+            [
+                (52, 14, 1, 1, 0, first_text, 4, [0.1, 0.2]),
+                (52, 14, 3, 3, 1, third_text, 6, [0.3, 0.4]),
+            ],
+        )
+
+    async def test_rejects_odp_without_slide_text_before_indexing(self) -> None:
+        """Reject invalid or textless Impress content without side effects."""
+        invalid_contents = (None, b"not an ODP archive", _odp_bytes((None, None)))
+        for content in invalid_contents:
+            with self.subTest(content=content):
+                service = RagService()
+                document = RagDocumentDTO(
+                    content_type="application/vnd.oasis.opendocument.presentation",
+                    content=content,
+                )
+                embeddings = AsyncMock()
+
+                with (
+                    patch("src.services.rag_service.embed_texts_async", embeddings),
+                    patch.object(
+                        service.repository,
+                        "insert",
+                        new_callable=AsyncMock,
+                    ) as insert_chunks,
+                    self.assertRaisesRegex(ValueError, "ODP"),
+                ):
+                    await service.index_document(document)
+
+                embeddings.assert_not_awaited()
+                insert_chunks.assert_not_awaited()
+
+    async def test_parses_odp_off_the_event_loop_thread(self) -> None:
+        """Run synchronous Impress parsing outside the event-loop thread."""
+        service = RagService()
+        document = RagDocumentDTO(
+            content_type="application/vnd.oasis.opendocument.presentation",
+            content=_odp_bytes(("An Impress slide with enough text.",)),
+        )
+        event_loop_thread = threading.get_ident()
+        parser_threads: list[int] = []
+        extract_slides = rag_service_module.extract_odp_slides
+
+        def record_parser_thread(
+            content: bytes,
+        ) -> tuple[int, list[dict[str, int | str]]]:
+            parser_threads.append(threading.get_ident())
+            return extract_slides(content)
+
+        with (
+            patch(
+                "src.services.rag_service.extract_odp_slides",
                 side_effect=record_parser_thread,
             ),
             patch("src.services.rag_service.embed_texts_async", new_callable=AsyncMock),

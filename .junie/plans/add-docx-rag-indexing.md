@@ -153,3 +153,34 @@ The EPUB extension and regression coverage pass full validation, and only task c
 
 - Run the complete test suite, `uv run ruff format --check`, and `uv run ruff check`.
 - Review staged and unstaged diffs; stage only EPUB task changes without disturbing existing changes.
+
+## LibreOffice Extension
+
+### Goal
+Index LibreOffice Writer (`.odt`) body paragraphs and Impress (`.odp`) slides while preserving existing PDF, DOCX, PPTX, and EPUB behavior.
+
+### Scope and behavior
+- Dispatch only the canonical OpenDocument text and presentation MIME types: `application/vnd.oasis.opendocument.text` and `application/vnd.oasis.opendocument.presentation`.
+- For ODT, extract ordered body paragraphs, normalize with `clean_block`, ignore empty and under-20-character paragraphs, and reuse existing chunk merging and unknown-page sentinel `0`.
+- For ODP, create one chunk per nonempty slide, preserve original one-based slide positions, and include all slides (including blank slides) in the page count.
+- Reject missing, malformed, MIME-mismatched, or wholly textless documents before embedding or insertion. Exclude ODT tables and non-body content; exclude ODP notes and embedded object content.
+
+### Technical decisions
+- Parse OpenDocument ZIP/XML in memory using the Python standard library; do not add a dependency.
+- Offload synchronous archive/XML parsing using `asyncio.to_thread`.
+- Add `src/services/opendocument.py` for typed ODT paragraph and ODP slide extraction; reuse existing text normalization and explicit page-count insertion support.
+- Update the dialog's extension-to-MIME mapping and cover extraction, service indexing, and upload behavior with tests.
+
+### ✓ Step 9: Add OpenDocument extraction support
+ODT and ODP bytes can be parsed in memory into ordered normalized paragraph or slide records with the required metadata.
+
+- Add `src/services/opendocument.py` using safe in-memory ZIP/XML parsing and standard-library-only dependencies.
+- Add `tests/test_opendocument.py` for Writer ordering, normalization, cutoff and exclusions, and Impress text order, shapes/groups/tables, empty slides and slide count.
+
+### ✓ Step 10: Integrate OpenDocument indexing and validate
+`RagService.index_document` indexes ODT and ODP files with the established paragraph and slide workflows without regressions to existing formats.
+
+- Add canonical MIME dispatch, worker-thread parsing, validation, and upload extension mappings.
+- Reuse paragraph merging for ODT and separate slide chunks with full slide counts for ODP.
+- Add service and upload tests for metadata, error cases, worker-thread parsing, and existing-format regressions.
+- Run targeted tests, full suite, `uv run ruff format --check`, and `uv run ruff check`; stage only task changes.

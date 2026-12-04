@@ -12,6 +12,7 @@ from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.services.docx import extract_docx_paragraphs
 from src.services.embeddings import embed_query, embed_texts_async
 from src.services.epub import extract_epub_sections
+from src.services.opendocument import extract_odp_slides, extract_odt_paragraphs
 from src.services.pdf import extract_paragraphs
 from src.services.pptx import extract_pptx_slides
 from src.services.text import count_words
@@ -175,15 +176,62 @@ class RagService:
         logger.info(f"Extracted {len(chunks)} spine section chunks from EPUB")
         await self._embed_and_insert_chunks(chunks, page_count=section_count)
 
+    async def _index_odt(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("ODT document content is missing.")
+
+        try:
+            paragraphs = await asyncio.to_thread(
+                extract_odt_paragraphs, document.content
+            )
+        except Exception as exc:  # noqa: BLE001 - normalize ODT parser failures
+            raise ValueError("ODT document content is invalid or unreadable.") from exc
+
+        if not paragraphs:
+            raise ValueError("ODT document contains no eligible paragraphs.")
+
+        await self._index_paragraphs(document, paragraphs, "ODT")
+
+    async def _index_odp(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("ODP document content is missing.")
+
+        try:
+            slide_count, slides = await asyncio.to_thread(
+                extract_odp_slides, document.content
+            )
+        except Exception as exc:  # noqa: BLE001 - normalize ODP parser failures
+            raise ValueError("ODP document content is invalid or unreadable.") from exc
+
+        if not slides:
+            raise ValueError("ODP document contains no extractable slide text.")
+
+        chunks = [
+            RagDocumentChunkDTO(
+                rag_chunk_id=0,
+                rag_doc_id=document.rag_doc_id,
+                org_id=document.org_id,
+                page_ini=int(slide["page"]),
+                page_end=int(slide["page"]),
+                ordinal=ordinal,
+                content=str(slide["text"]),
+                word_count=count_words(str(slide["text"])),
+                embedding=None,
+            )
+            for ordinal, slide in enumerate(slides)
+        ]
+        logger.info(f"Extracted {len(chunks)} slide chunks from ODP")
+        await self._embed_and_insert_chunks(chunks, page_count=slide_count)
+
     async def index_document(self, document: RagDocumentDTO) -> None:
-        """Index supported PDF, DOCX, PPTX, or EPUB content into searchable chunks.
+        """Index supported PDF, DOCX, PPTX, EPUB, ODT, or ODP content.
 
         Args:
             document: Document metadata and file content to index.
 
         Raises:
-            ValueError: If DOCX, PPTX, or EPUB content is missing, invalid, or contains
-                no eligible text.
+            ValueError: If a DOCX, PPTX, EPUB, ODT, or ODP input is missing, invalid,
+                or contains no eligible text.
         """
         match document.content_type:
             case "application/pdf":
@@ -200,6 +248,10 @@ class RagService:
                 await self._index_pptx(document)
             case "application/epub+zip":
                 await self._index_epub(document)
+            case "application/vnd.oasis.opendocument.text":
+                await self._index_odt(document)
+            case "application/vnd.oasis.opendocument.presentation":
+                await self._index_odp(document)
 
     @beartype
     async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:
