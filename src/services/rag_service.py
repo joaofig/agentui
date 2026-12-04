@@ -11,6 +11,7 @@ from src.repositories.postgres.rag_doc_chunk import RagDocumentChunkRepository
 from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.services.docx import extract_docx_paragraphs
 from src.services.embeddings import embed_query, embed_texts_async
+from src.services.epub import extract_epub_sections
 from src.services.pdf import extract_paragraphs
 from src.services.pptx import extract_pptx_slides
 from src.services.text import count_words
@@ -141,15 +142,48 @@ class RagService:
         logger.info(f"Extracted {len(chunks)} slide chunks from PPTX")
         await self._embed_and_insert_chunks(chunks, page_count=slide_count)
 
+    async def _index_epub(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("EPUB document content is missing.")
+
+        try:
+            section_count, sections = await asyncio.to_thread(
+                extract_epub_sections, document.content
+            )
+        except Exception as exc:  # noqa: BLE001 - normalize EPUB parser failures
+            raise ValueError("EPUB document content is invalid or unreadable.") from exc
+
+        if not sections:
+            raise ValueError(
+                "EPUB document contains no extractable spine section text."
+            )
+
+        chunks = [
+            RagDocumentChunkDTO(
+                rag_chunk_id=0,
+                rag_doc_id=document.rag_doc_id,
+                org_id=document.org_id,
+                page_ini=int(section["page"]),
+                page_end=int(section["page"]),
+                ordinal=ordinal,
+                content=str(section["text"]),
+                word_count=count_words(str(section["text"])),
+                embedding=None,
+            )
+            for ordinal, section in enumerate(sections)
+        ]
+        logger.info(f"Extracted {len(chunks)} spine section chunks from EPUB")
+        await self._embed_and_insert_chunks(chunks, page_count=section_count)
+
     async def index_document(self, document: RagDocumentDTO) -> None:
-        """Index supported PDF, DOCX, or PPTX content into searchable chunks.
+        """Index supported PDF, DOCX, PPTX, or EPUB content into searchable chunks.
 
         Args:
             document: Document metadata and file content to index.
 
         Raises:
-            ValueError: If DOCX or PPTX content is missing, invalid, or contains no
-                eligible text.
+            ValueError: If DOCX, PPTX, or EPUB content is missing, invalid, or contains
+                no eligible text.
         """
         match document.content_type:
             case "application/pdf":
@@ -164,6 +198,8 @@ class RagService:
                 "presentationml.presentation"
             ):
                 await self._index_pptx(document)
+            case "application/epub+zip":
+                await self._index_epub(document)
 
     @beartype
     async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:

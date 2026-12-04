@@ -8,6 +8,7 @@ from src.services.document_thumbnail import OFFICE_EXTENSIONS
 
 DOCUMENT_CONTENT_TYPES = {
     ".pdf": "application/pdf",
+    ".epub": "application/epub+zip",
     **{
         extension: content_type for content_type, extension in OFFICE_EXTENSIONS.items()
     },

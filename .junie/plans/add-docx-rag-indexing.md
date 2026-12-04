@@ -115,3 +115,41 @@ The PPTX extension and regressions pass targeted and full validation, and only t
 
 - Run targeted tests, the complete test suite, `uv run ruff format --check`, and `uv run ruff check`.
 - Review the diff and stage only PPTX task changes without disturbing existing staged or unstaged work.
+
+## EPUB Extension
+
+### Goal
+Index EPUB books as independently searchable reading-order spine sections while preserving PDF, DOCX, and PPTX behavior.
+
+### Scope and behavior
+- Dispatch only the canonical EPUB MIME type, `application/epub+zip`.
+- Extract normalized text from each spine section in reading order. Keep short text, skip empty sections, and preserve each section's original one-based spine position.
+- Do not merge sections. Each nonempty spine section is one chunk and one embedding input.
+- Store the total spine entry count, including empty entries, in document page-count metadata. Chunk page fields represent spine positions, not rendered page numbers.
+- Reject missing, malformed, or wholly textless EPUBs before embedding or insertion. Do not index non-spine resources.
+
+### Technical decisions
+- Add the user-approved EbookLib parser through `uv add`; parse from bytes in memory and offload synchronous parsing with `asyncio.to_thread`.
+- Add `src/services/epub.py` for typed EPUB spine extraction and tests; reuse existing text normalization and explicit page-count insertion support.
+- Add service tests for separate section chunks, skipped positions, total spine count, errors, worker-thread parsing, and existing-format regressions.
+
+### ✓ Step 6: Add EPUB spine extraction support
+EPUB bytes can be parsed into ordered text records for nonempty spine sections, retaining each section's original position and the total spine entry count.
+
+- After explicit approval, add EbookLib with `uv add` and update `pyproject.toml` and `uv.lock`.
+- Add `src/services/epub.py` for in-memory parsing, reading-order traversal, and normalized text extraction from HTML sections.
+- Add `tests/test_epub.py` for spine order, Unicode, inline and block HTML, ignored script/style content, empty sections, and excluded non-spine resources.
+
+### ✓ Step 7: Integrate EPUB section indexing and validate
+`RagService.index_document` indexes each nonempty EPUB spine section separately and stores the complete spine count without changing existing format behavior.
+
+- Add canonical EPUB dispatch, offload parsing, and clear missing/invalid/textless EPUB errors.
+- Reuse embedding and insertion logic without merging sections; preserve spine positions and total entry count including empty sections.
+- Add service tests for metadata, error cases, worker-thread parsing, and PDF/DOCX/PPTX regressions.
+- Run targeted tests, the complete test suite, `uv run ruff format --check`, and `uv run ruff check`; stage only EPUB task changes.
+
+### ✓ Step 8: Final validation and stage EPUB changes
+The EPUB extension and regression coverage pass full validation, and only task changes are staged for review.
+
+- Run the complete test suite, `uv run ruff format --check`, and `uv run ruff check`.
+- Review staged and unstaged diffs; stage only EPUB task changes without disturbing existing changes.

@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 
 import pymupdf
 from docx import Document
+from ebooklib import epub
 from pptx import Presentation
 from pptx.util import Inches
 
@@ -39,6 +40,38 @@ def _pptx_bytes(slide_texts: tuple[str | None, ...]) -> bytes:
             ).text = text
     stream = io.BytesIO()
     presentation.save(stream)
+    return stream.getvalue()
+
+
+def _epub_bytes(section_texts: tuple[str | None, ...]) -> bytes:
+    book = epub.EpubBook()
+    book.set_identifier("rag-test-book")
+    book.set_title("RAG EPUB test")
+    book.set_language("en")
+    sections = []
+
+    for section_number, text in enumerate(section_texts, start=1):
+        item_id = f"section-{section_number}"
+        content = f"<html><body><p>{text or ''}</p></body></html>"
+        section = epub.EpubHtml(
+            uid=item_id,
+            file_name=f"{item_id}.xhtml",
+            content=content,
+        )
+        book.add_item(section)
+        sections.append(section)
+
+    book.add_item(epub.EpubNcx())
+    book.add_item(epub.EpubNav())
+    book.toc = tuple(
+        epub.Link(section.file_name, section.id, section.id)
+        for section, text in zip(sections, section_texts, strict=True)
+        if text
+    )
+    book.spine = [(section.id, "yes") for section in sections]
+
+    stream = io.BytesIO()
+    epub.write_epub(stream, book)
     return stream.getvalue()
 
 
@@ -306,6 +339,111 @@ class RagServiceTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch(
                 "src.services.rag_service.extract_pptx_slides",
+                side_effect=record_parser_thread,
+            ),
+            patch("src.services.rag_service.embed_texts_async", new_callable=AsyncMock),
+            patch.object(service.repository, "insert", new_callable=AsyncMock),
+        ):
+            await service.index_document(document)
+
+        self.assertEqual(len(parser_threads), 1)
+        self.assertNotEqual(parser_threads[0], event_loop_thread)
+
+    async def test_indexes_each_nonempty_epub_section_separately(self) -> None:
+        """Store separate chunks with spine positions and complete section count."""
+        service = RagService()
+        first_text = "First section can be indexed."
+        fourth_text = "Fourth section stays separate."
+        document = RagDocumentDTO(
+            rag_doc_id=41,
+            org_id=11,
+            file_name="book.epub",
+            content_type="application/epub+zip",
+            content=_epub_bytes((first_text, None, "tiny", fourth_text)),
+        )
+        embeddings = AsyncMock(return_value=[[0.1, 0.2], [0.5, 0.6], [0.3, 0.4]])
+
+        with (
+            patch("src.services.rag_service.embed_texts_async", embeddings),
+            patch.object(
+                service.repository, "insert", new_callable=AsyncMock
+            ) as insert_chunks,
+        ):
+            await service.index_document(document)
+
+        embeddings.assert_awaited_once_with([first_text, "tiny", fourth_text])
+        insert_chunks.assert_awaited_once()
+        self.assertEqual(insert_chunks.await_args.kwargs, {"page_count": 4})
+        chunks = insert_chunks.await_args.args[0]
+        self.assertEqual(
+            [
+                (
+                    chunk.rag_doc_id,
+                    chunk.org_id,
+                    chunk.page_ini,
+                    chunk.page_end,
+                    chunk.ordinal,
+                    chunk.content,
+                    chunk.word_count,
+                    chunk.embedding,
+                )
+                for chunk in chunks
+            ],
+            [
+                (41, 11, 1, 1, 0, first_text, 5, [0.1, 0.2]),
+                (41, 11, 3, 3, 1, "tiny", 1, [0.5, 0.6]),
+                (41, 11, 4, 4, 2, fourth_text, 4, [0.3, 0.4]),
+            ],
+        )
+
+    async def test_rejects_epub_without_text_before_indexing(self) -> None:
+        """Reject missing, malformed, and textless EPUBs without side effects."""
+        invalid_contents = (None, b"not an EPUB archive", _epub_bytes((None, None)))
+        for content in invalid_contents:
+            with self.subTest(content=content):
+                service = RagService()
+                document = RagDocumentDTO(
+                    rag_doc_id=41,
+                    org_id=11,
+                    content_type="application/epub+zip",
+                    content=content,
+                )
+                embeddings = AsyncMock()
+
+                with (
+                    patch("src.services.rag_service.embed_texts_async", embeddings),
+                    patch.object(
+                        service.repository,
+                        "insert",
+                        new_callable=AsyncMock,
+                    ) as insert_chunks,
+                    self.assertRaisesRegex(ValueError, "EPUB"),
+                ):
+                    await service.index_document(document)
+
+                embeddings.assert_not_awaited()
+                insert_chunks.assert_not_awaited()
+
+    async def test_parses_epub_off_the_event_loop_thread(self) -> None:
+        """Run synchronous EPUB parsing outside the event-loop thread."""
+        service = RagService()
+        document = RagDocumentDTO(
+            content_type="application/epub+zip",
+            content=_epub_bytes(("A readable EPUB section.",)),
+        )
+        event_loop_thread = threading.get_ident()
+        parser_threads: list[int] = []
+        extract_sections = rag_service_module.extract_epub_sections
+
+        def record_parser_thread(
+            content: bytes,
+        ) -> tuple[int, list[dict[str, int | str]]]:
+            parser_threads.append(threading.get_ident())
+            return extract_sections(content)
+
+        with (
+            patch(
+                "src.services.rag_service.extract_epub_sections",
                 side_effect=record_parser_thread,
             ),
             patch("src.services.rag_service.embed_texts_async", new_callable=AsyncMock),
