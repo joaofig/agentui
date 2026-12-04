@@ -1,10 +1,15 @@
 from typing import Any
 
 import pydantic_monty as pm
-
 from haystack_integrations.tools.monty import MontyPythonTool
 from haystack_integrations.tools.monty.python_tool import _format_output
-from pydantic_monty import CollectString, MontySyntaxError, MontyRuntimeError, MontyTypingError, MontyCrashedError
+from pydantic_monty import (
+    CollectString,
+    MontyCrashedError,
+    MontyRuntimeError,
+    MontySyntaxError,
+    MontyTypingError,
+)
 
 
 class PythonTool(MontyPythonTool):

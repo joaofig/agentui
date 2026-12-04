@@ -9,8 +9,10 @@ from src.dtos.rag_document import RagDocumentDTO
 from src.dtos.search_hit import SearchHit
 from src.repositories.postgres.rag_doc_chunk import RagDocumentChunkRepository
 from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.services.docx import extract_docx_paragraphs
 from src.services.embeddings import embed_query, embed_texts_async
 from src.services.pdf import extract_paragraphs
+from src.services.pptx import extract_pptx_slides
 from src.services.text import count_words
 
 
@@ -36,12 +38,13 @@ class RagService:
     def __init__(self) -> None:
         self.repository = RagDocumentChunkRepository()
 
-    async def _index_pdf(self, document: RagDocumentDTO):
-        doc: pymupdf.PdfDocument = pymupdf.open(stream=document.content, filetype="pdf")
-        paragraphs = extract_paragraphs(doc)
-
-        # These are small chunks of text extracted from the PDF document,
-        # corresponding to individual paragraphs.
+    async def _index_paragraphs(
+        self,
+        document: RagDocumentDTO,
+        paragraphs: list[dict[str, int | str]],
+        file_format: str,
+    ) -> None:
+        """Build, embed, and store chunks for extracted document paragraphs."""
         small_chunks = [
             RagDocumentChunkDTO(
                 rag_chunk_id=0,
@@ -56,26 +59,111 @@ class RagService:
             )
             for ordinal, paragraph in enumerate(paragraphs)
         ]
-        logger.info(f"Extracted {len(small_chunks)} small chunks from PDF")
+        logger.info(f"Extracted {len(small_chunks)} small chunks from {file_format}")
 
         chunks = merge_chunks(small_chunks)
         logger.info(
             f"Merged {len(small_chunks)} small chunks into {len(chunks)} large chunks"
         )
 
+        await self._embed_and_insert_chunks(chunks)
+
+    async def _embed_and_insert_chunks(
+        self,
+        chunks: list[RagDocumentChunkDTO],
+        page_count: int | None = None,
+    ) -> None:
+        """Embed and persist already prepared document chunks."""
         content_list = [str(chunk.content) for chunk in chunks]
         embedding_list = await embed_texts_async(content_list)
 
         for chunk, embedding in zip(chunks, embedding_list, strict=False):
             chunk.embedding = embedding
 
-        ids = await self.repository.insert(chunks)
+        if page_count is None:
+            ids = await self.repository.insert(chunks)
+        else:
+            ids = await self.repository.insert(chunks, page_count=page_count)
         logger.info(f"Inserted {len(ids)} chunks")
 
+    async def _index_pdf(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("PDF document content is missing.")
+
+        doc: pymupdf.PdfDocument = pymupdf.open(stream=document.content, filetype="pdf")
+        paragraphs = extract_paragraphs(doc)
+        await self._index_paragraphs(document, paragraphs, "PDF")
+
+    async def _index_docx(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("DOCX document content is missing.")
+
+        try:
+            paragraphs = await asyncio.to_thread(
+                extract_docx_paragraphs, document.content
+            )
+        except Exception as exc:  # noqa: BLE001 - normalize DOCX parser failures
+            raise ValueError("DOCX document content is invalid or unreadable.") from exc
+
+        if not paragraphs:
+            raise ValueError("DOCX document contains no eligible paragraphs.")
+
+        await self._index_paragraphs(document, paragraphs, "DOCX")
+
+    async def _index_pptx(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("PPTX document content is missing.")
+
+        try:
+            slide_count, slides = await asyncio.to_thread(
+                extract_pptx_slides, document.content
+            )
+        except Exception as exc:  # noqa: BLE001 - normalize PPTX parser failures
+            raise ValueError("PPTX document content is invalid or unreadable.") from exc
+
+        if not slides:
+            raise ValueError("PPTX document contains no extractable slide text.")
+
+        chunks = [
+            RagDocumentChunkDTO(
+                rag_chunk_id=0,
+                rag_doc_id=document.rag_doc_id,
+                org_id=document.org_id,
+                page_ini=int(slide["page"]),
+                page_end=int(slide["page"]),
+                ordinal=ordinal,
+                content=str(slide["text"]),
+                word_count=count_words(str(slide["text"])),
+                embedding=None,
+            )
+            for ordinal, slide in enumerate(slides)
+        ]
+        logger.info(f"Extracted {len(chunks)} slide chunks from PPTX")
+        await self._embed_and_insert_chunks(chunks, page_count=slide_count)
+
     async def index_document(self, document: RagDocumentDTO) -> None:
+        """Index supported PDF, DOCX, or PPTX content into searchable chunks.
+
+        Args:
+            document: Document metadata and file content to index.
+
+        Raises:
+            ValueError: If DOCX or PPTX content is missing, invalid, or contains no
+                eligible text.
+        """
         match document.content_type:
             case "application/pdf":
                 await self._index_pdf(document)
+            case (
+                "application/vnd.openxmlformats-officedocument."
+                "wordprocessingml.document"
+            ):
+                await self._index_docx(document)
+            case (
+                "application/vnd.openxmlformats-officedocument."
+                "presentationml.presentation"
+            ):
+                await self._index_pptx(document)
 
     @beartype
     async def search(self, org_id: int, query: str, limit: int = 5) -> list[SearchHit]:

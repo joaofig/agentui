@@ -27,6 +27,8 @@ dependencies = [
     "beartype>=0.23.1",
     "loguru>=0.8.0",
     "monty-haystack>=3.0.0",
+    "python-docx>=1.2.0",
+    "python-pptx>=1.0.2",
 ]
 
 [tool.ruff]

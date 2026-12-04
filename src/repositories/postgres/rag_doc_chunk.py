@@ -30,9 +30,20 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
     """PostgreSQL repository for `rag_document` records."""
 
     async def insert(
-        self, rag_doc_chunks: builtins.list[RagDocumentChunkDTO]
+        self,
+        rag_doc_chunks: builtins.list[RagDocumentChunkDTO],
+        *,
+        page_count: int | None = None,
     ) -> builtins.list[int]:
-        """Insert a new `rag_document_chunk` record."""
+        """Insert chunks and update their document's indexing metadata.
+
+        Args:
+            rag_doc_chunks: Chunks to insert for one document.
+            page_count: Optional total page count override, including empty pages.
+
+        Returns:
+            The inserted chunk identifiers.
+        """
 
         inserted_ids: list[int] = []
 
@@ -87,7 +98,9 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
                     sql,
                     (
                         len(rag_doc_chunks),
-                        max(c.page_end for c in rag_doc_chunks),
+                        page_count
+                        if page_count is not None
+                        else max(c.page_end for c in rag_doc_chunks),
                         rag_doc_chunks[0].rag_doc_id,
                     ),
                 )

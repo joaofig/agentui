@@ -15,10 +15,10 @@ from nicemvvm.tools.messenger import Messenger
 from nicemvvm.tools.user import get_user_name
 
 from dtos.chat_thread import ChatThreadDTO
-from tools.chat_tools import get_current_time
 from src.services.mojeek_search import create_mojeek_search_tool
 from src.services.rag_service import RagService
 from src.services.user import get_org_id, get_user_id
+from tools.chat_tools import get_current_time
 from tools.monty import PythonTool
 
 SYSTEM_PROMPT = (
