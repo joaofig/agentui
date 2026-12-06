@@ -30,6 +30,7 @@ dependencies = [
     "python-docx>=1.2.0",
     "python-pptx>=1.0.2",
     "ebooklib>=0.21",
+    "mojeek-haystack@git+https://github.com/joaofig/mojeek-haystack.git",
 ]
 
 [tool.ruff]
@@ -46,6 +47,7 @@ pythonpath = [".", "src"]
 
 [tool.uv.sources]
 nicemvvm = { path = "../nicemvvm", editable = true }
+mojeek_haystack = { path = "../mojeek-haystack", editable = true }
 
 [dependency-groups]
 dev = [

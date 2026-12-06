@@ -1,11 +1,12 @@
 from functools import partial
-
+from loguru import logger
 from nicegui import ui
 from nicegui.events import ClickEventArguments
 from nicegui.observables import ObservableList
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
 
+from src.dtos.chat_thread import ChatThreadDTO
 from src.views.dialogs.delete_warning_dialog import DeleteWarningDialog
 
 
@@ -14,7 +15,7 @@ class ChatThreadsView(View):
         super().__init__(vm)
 
         self.chat_id: int = 0
-
+        self.chat_list = ui.list().classes("h-full w-full")
         self.threads = self.vm.get("threads")
         if isinstance(self.threads, ObservableList):
             self.threads.on_change(self._update_list)
@@ -27,7 +28,6 @@ class ChatThreadsView(View):
             ):
                 ui.tooltip("New Session")
             ui.separator()
-            self.chat_list = ui.list().classes("h-full w-full")
 
     def _update_list(self):
         self.chat_list.clear()
@@ -35,16 +35,11 @@ class ChatThreadsView(View):
         with self.chat_list:
             for thread in self.threads:
                 with ui.item(
-                    on_click=partial(
-                        self._on_select_thread,
-                        chat_id=thread.chat_id,
-                        user_id=thread.user_id,
-                    )
+                    on_click=partial(self._on_select_thread, chat_id=thread.chat_id, user_id=thread.user_id)
                 ).props("dense") as list_item:
-                    list_item.on(
-                        "contextmenu",
-                        partial(self._on_context_menu, chat_id=thread.chat_id),
-                    )
+                    list_item.on("contextmenu",
+                                 partial(self._on_context_menu,
+                                         chat_id=thread.chat_id))
                     with ui.item_section():
                         ui.item_label(thread.title).classes("truncate")
 
@@ -52,8 +47,6 @@ class ChatThreadsView(View):
                             list_item.classes(add="bg-sky-200")
                         else:
                             list_item.classes(remove="bg-sky-200")
-                    # with ui.item_section().props("side"):
-                    #     ui.icon("menu")
             with ui.context_menu():
                 ui.menu_item("Delete", on_click=self._delete_thread).props("dense")
 
@@ -64,13 +57,13 @@ class ChatThreadsView(View):
         self.chat_id = chat_id
         await self.vm.call("select", chat_id=chat_id, user_id=user_id)
         self._update_list()
-        # ManagedTasks().create(
-        #     self.vm.call("select", chat_id=chat_id, user_id=user_id)
-        # )
+        # ManagedTasks().create(self.vm.call("select", chat_id=chat_id, user_id=user_id))
 
     async def _delete_thread(self, args: ClickEventArguments):
-        confirm = DeleteWarningDialog("Are you sure you want to delete the thread?")
-        if await confirm.show() == "delete":
+        confirm = DeleteWarningDialog(
+            f"Are you sure you want to delete the thread?"
+        )
+        if confirm.show() == "delete":
             await self.vm.call("delete", chat_id=self.chat_id)
 
     def _on_context_menu(self, chat_id: int):
