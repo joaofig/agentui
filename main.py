@@ -11,6 +11,10 @@ from starlette.responses import RedirectResponse
 
 from src.dtos.user_account import UserAccountDTO, hash_password
 from src.models.user_account import UserAccountModel
+from src.repositories.postgres.client import (
+    close_postgres_pools,
+    open_postgres_pool_async,
+)
 from src.routes.document_thumbnail import router as document_thumbnail_router
 from src.viewmodels.user_account import UserAccountViewModel
 from src.views.admin.dialogs.password_dialog import PasswordDialog
@@ -49,6 +53,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
 
 
 app.include_router(document_thumbnail_router)
+app.on_startup(open_postgres_pool_async)
+app.on_shutdown(close_postgres_pools)
 
 
 async def change_password(user: UserAccountDTO) -> bool:

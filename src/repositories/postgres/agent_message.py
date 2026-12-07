@@ -2,7 +2,7 @@ import builtins
 from typing import LiteralString
 
 from dtos.agent_message import AgentMessageDTO
-from repositories.postgres.base import PostgresRepositoryAsync
+from src.repositories.postgres.base import PostgresRepositoryAsync
 
 
 class AgentMessageRepository(PostgresRepositoryAsync):

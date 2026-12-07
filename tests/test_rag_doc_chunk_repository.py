@@ -56,6 +56,8 @@ class RagDocumentChunkRepositoryTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(inserted_ids, [100])
         self.assertEqual(cursor.execute.await_args_list[-1].args[1], (1, 5, 42))
+        self.assertEqual(connection.commit.await_count, 2)
+        connection.close.assert_not_awaited()
 
     async def test_defaults_page_count_to_maximum_chunk_page(self) -> None:
         """Keep the existing maximum chunk page behavior when no override is given."""

@@ -58,55 +58,50 @@ class RagDocumentChunkRepository(PostgresRepositoryAsync):
         RETURNING rag_chunk_id;
         """
 
-        conn = await self.connect()
-        if conn:
-            async with conn.cursor() as cur:
-                for chunk in rag_doc_chunks:
+        async with self._connection() as conn:
+            if conn:
+                async with conn.cursor() as cur:
+                    for chunk in rag_doc_chunks:
+                        await cur.execute(
+                            sql,
+                            (
+                                chunk.rag_doc_id,
+                                chunk.org_id,
+                                chunk.page_ini,
+                                chunk.page_end,
+                                chunk.ordinal,
+                                chunk.content,
+                                chunk.word_count,
+                                chunk.embedding,
+                                get_user_name(),
+                            ),
+                        )
+                        res = await cur.fetchone()
+                        if res:
+                            rag_chunk_id = res["rag_chunk_id"]
+                            chunk.rag_chunk_id = rag_chunk_id
+                            inserted_ids.append(rag_chunk_id)
+
+        async with self._connection() as conn:
+            if conn:
+                async with conn.cursor() as cur:
+                    sql = """
+                        UPDATE  rag_document
+                        SET     status = '✅',
+                                chunk_count = %s,
+                                page_count = %s
+                        WHERE   rag_doc_id = %s
+                        """
                     await cur.execute(
                         sql,
                         (
-                            chunk.rag_doc_id,
-                            chunk.org_id,
-                            chunk.page_ini,
-                            chunk.page_end,
-                            chunk.ordinal,
-                            chunk.content,
-                            chunk.word_count,
-                            chunk.embedding,
-                            get_user_name(),
+                            len(rag_doc_chunks),
+                            page_count
+                            if page_count is not None
+                            else max(c.page_end for c in rag_doc_chunks),
+                            rag_doc_chunks[0].rag_doc_id,
                         ),
                     )
-                    res = await cur.fetchone()
-                    if res:
-                        rag_chunk_id = res["rag_chunk_id"]
-                        chunk.rag_chunk_id = rag_chunk_id
-                        inserted_ids.append(rag_chunk_id)
-            await conn.commit()
-            await conn.close()
-
-        conn = await self.connect()
-        if conn:
-            async with conn.cursor() as cur:
-                sql = """
-                    UPDATE  rag_document 
-                    SET     status = '✅',
-                            chunk_count = %s,
-                            page_count = %s
-                    WHERE   rag_doc_id = %s
-                    """
-                await cur.execute(
-                    sql,
-                    (
-                        len(rag_doc_chunks),
-                        page_count
-                        if page_count is not None
-                        else max(c.page_end for c in rag_doc_chunks),
-                        rag_doc_chunks[0].rag_doc_id,
-                    ),
-                )
-
-            await conn.commit()
-            await conn.close()
         return inserted_ids
 
     async def list(self, rag_doc_id: int) -> builtins.list[RagDocumentChunkDTO]:

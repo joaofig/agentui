@@ -1,12 +1,11 @@
 from functools import partial
-from loguru import logger
+
 from nicegui import ui
 from nicegui.events import ClickEventArguments
 from nicegui.observables import ObservableList
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
 
-from src.dtos.chat_thread import ChatThreadDTO
 from src.views.dialogs.delete_warning_dialog import DeleteWarningDialog
 
 
@@ -35,11 +34,16 @@ class ChatThreadsView(View):
         with self.chat_list:
             for thread in self.threads:
                 with ui.item(
-                    on_click=partial(self._on_select_thread, chat_id=thread.chat_id, user_id=thread.user_id)
+                    on_click=partial(
+                        self._on_select_thread,
+                        chat_id=thread.chat_id,
+                        user_id=thread.user_id,
+                    )
                 ).props("dense") as list_item:
-                    list_item.on("contextmenu",
-                                 partial(self._on_context_menu,
-                                         chat_id=thread.chat_id))
+                    list_item.on(
+                        "contextmenu",
+                        partial(self._on_context_menu, chat_id=thread.chat_id),
+                    )
                     with ui.item_section():
                         ui.item_label(thread.title).classes("truncate")
 
@@ -57,12 +61,12 @@ class ChatThreadsView(View):
         self.chat_id = chat_id
         await self.vm.call("select", chat_id=chat_id, user_id=user_id)
         self._update_list()
-        # ManagedTasks().create(self.vm.call("select", chat_id=chat_id, user_id=user_id))
+        # ManagedTasks().create(
+        #     self.vm.call("select", chat_id=chat_id, user_id=user_id)
+        # )
 
     async def _delete_thread(self, args: ClickEventArguments):
-        confirm = DeleteWarningDialog(
-            f"Are you sure you want to delete the thread?"
-        )
+        confirm = DeleteWarningDialog("Are you sure you want to delete the thread?")
         if confirm.show() == "delete":
             await self.vm.call("delete", chat_id=self.chat_id)
 

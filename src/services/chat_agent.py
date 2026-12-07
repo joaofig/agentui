@@ -8,10 +8,10 @@ from dotenv import load_dotenv
 from haystack.components.agents import Agent
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage, ChatRole, StreamingChunk
-from haystack_integrations.components.websearch.mojeek import create_mojeek_search_tool
 from haystack.skill_stores.types import SkillStore
 from haystack.tools import SkillToolset, tool
 from haystack.utils import Secret
+from haystack_integrations.components.websearch.mojeek import create_mojeek_search_tool
 from nicemvvm.tools.messenger import Messenger
 from nicemvvm.tools.user import get_user_name
 

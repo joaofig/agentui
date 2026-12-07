@@ -12,7 +12,7 @@ dependencies = [
     "nicegui>=4.0.0",
     "pydantic[email,timezone]==2.14.3",
     "python-dotenv==1.2.4",
-    "psycopg[binary]==3.3.8",
+    "psycopg[binary,pool]==3.3.8",
     "starlette==1.10.0",
     "pandas>=3.0.5",
     "openpyxl>=3.1.5",

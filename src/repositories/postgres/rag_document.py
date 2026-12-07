@@ -1,7 +1,7 @@
 from typing import Any, LiteralString, cast
 
 from dtos.rag_document import RagDocumentDTO
-from repositories.postgres.base import PostgresRepositoryAsync
+from src.repositories.postgres.base import PostgresRepositoryAsync
 
 
 class RagDocumentRepository(PostgresRepositoryAsync):
@@ -102,13 +102,11 @@ class RagDocumentRepository(PostgresRepositoryAsync):
         WHERE  rag_doc_id = %s
             AND org_id = %s
         """
-        await self.connect()
-        if self.conn:
-            async with self.conn.cursor() as cur:
-                await cur.execute(sql, (content, rag_doc_id, org_id))
-                updated = cur.rowcount > 0
-                await self.conn.commit()
-            return updated
+        async with self._connection() as conn:
+            if conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(sql, (content, rag_doc_id, org_id))
+                    return cur.rowcount > 0
         return False
 
     async def delete(self, rag_doc_id: int, org_id: int) -> bool:
@@ -126,13 +124,11 @@ class RagDocumentRepository(PostgresRepositoryAsync):
         WHERE  rag_doc_id = %s
             AND org_id = %s
         """
-        await self.connect()
-        if self.conn:
-            async with self.conn.cursor() as cur:
-                await cur.execute(sql, (rag_doc_id, org_id))
-                deleted = cur.rowcount > 0
-                await self.conn.commit()
-            return deleted
+        async with self._connection() as conn:
+            if conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(sql, (rag_doc_id, org_id))
+                    return cur.rowcount > 0
         return False
 
     async def save(self, document: RagDocumentDTO) -> dict[str, object]:

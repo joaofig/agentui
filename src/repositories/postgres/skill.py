@@ -1,7 +1,7 @@
 from typing import LiteralString
 
-from repositories.postgres.base import PostgresRepositoryAsync
 from src.dtos.skill import SkillDTO
+from src.repositories.postgres.base import PostgresRepositoryAsync
 
 
 class SkillRepository(PostgresRepositoryAsync):
