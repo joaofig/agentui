@@ -64,6 +64,14 @@ class RagDocumentViewModel(ViewModel):
                     background_tasks.create(self._index_document(document))
                     self.busy = False
 
+            case "exists":
+                repo = RagDocumentRepository()
+                return await repo.exists(
+                    title=kwargs.get("title", self.title),
+                    file_name=kwargs.get("file_name", self.file_name),
+                    content_type=kwargs.get("content_type", self.content_type),
+                )
+
             case "load":
                 if "rag_doc_id" in kwargs:
                     repo = RagDocumentRepository()

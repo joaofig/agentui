@@ -7,6 +7,19 @@ from repositories.postgres.base import PostgresRepositoryAsync
 class RagDocumentRepository(PostgresRepositoryAsync):
     """PostgreSQL repository for `rag_document` records."""
 
+    async def exists(self, title: str, file_name: str, content_type: str) -> bool:
+        sql: LiteralString = """
+        SELECT EXISTS (
+            SELECT 1
+            FROM    public.rag_document
+            WHERE   title = %s AND file_name = %s AND content_type = %s
+        ) AS doc_exists
+        """
+        result = await self.execute_query(sql, (title, file_name, content_type))
+        if not result:
+            return False
+        return bool(result[0].get("doc_exists", False))
+
     async def list(self, org_id: int) -> list[RagDocumentDTO]:
         """List documents belonging to an organization.
 

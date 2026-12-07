@@ -3,10 +3,11 @@ from __future__ import annotations
 import unittest
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from dtos.rag_document import RagDocumentDTO
 from repositories.postgres.rag_document import RagDocumentRepository
+from src.viewmodels.rag_document import RagDocumentViewModel
 
 
 class FakeCursor:
@@ -287,6 +288,29 @@ class RagDocumentRepositoryTests(unittest.IsolatedAsyncioTestCase):
         result = await repository.delete(99, org_id=3)
 
         self.assertFalse(result)
+
+
+class RagDocumentViewModelTests(unittest.IsolatedAsyncioTestCase):
+    async def test_exists_call_uses_repository_and_returns_result(self) -> None:
+        """Delegate the view-model exists action to the document repository."""
+        with patch("src.viewmodels.rag_document.RagDocumentRepository") as repo_class:
+            repo = repo_class.return_value
+            repo.exists = AsyncMock(return_value=True)
+            vm = RagDocumentViewModel()
+
+            result = await vm.call(
+                "exists",
+                title="A document",
+                file_name="document.pdf",
+                content_type="application/pdf",
+            )
+
+        self.assertTrue(result)
+        repo.exists.assert_awaited_once_with(
+            title="A document",
+            file_name="document.pdf",
+            content_type="application/pdf",
+        )
 
 
 if __name__ == "__main__":
