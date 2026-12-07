@@ -14,10 +14,6 @@ class ChatThreadsView(View):
         super().__init__(vm)
 
         self.chat_id: int = 0
-        self.chat_list = ui.list().classes("h-full w-full")
-        self.threads = self.vm.get("threads")
-        if isinstance(self.threads, ObservableList):
-            self.threads.on_change(self._update_list)
 
         with ui.column().classes("w-full h-full"):
             with (
@@ -27,6 +23,11 @@ class ChatThreadsView(View):
             ):
                 ui.tooltip("New Session")
             ui.separator()
+
+            self.chat_list = ui.list().classes("h-full w-full")
+            self.threads = self.vm.get("threads")
+            if isinstance(self.threads, ObservableList):
+                self.threads.on_change(self._update_list)
 
     def _update_list(self):
         self.chat_list.clear()
