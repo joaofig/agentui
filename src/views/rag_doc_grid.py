@@ -92,6 +92,7 @@ class RagDocumentGrid(View):
                 "align": "left",
                 "filter": "agTextColumnFilter",
                 "floatingFilter": False,
+                "width": 86
             },
             {
                 "headerName": "Updated On",
@@ -100,6 +101,7 @@ class RagDocumentGrid(View):
                 "align": "left",
                 "filter": "agTextColumnFilter",
                 "floatingFilter": False,
+                "width": 86,
             },
         ]
         grid_def = {

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 @beartype
 def std_date_time(dt: datetime) -> str:
-    text: str = dt.isoformat().replace("T", " ")[:18]
+    text: str = dt.isoformat().replace("T", " ")[:19]
     return text
 
 
