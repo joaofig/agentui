@@ -4,7 +4,7 @@ from typing import Any, LiteralString, cast
 from psycopg.types.json import Jsonb
 
 from dtos.chat_thread import ChatThreadDTO
-from repositories.postgres.base import PostgresRepositoryAsync
+from src.repositories.postgres.base import PostgresRepositoryAsync
 
 
 class ChatThreadRepository(PostgresRepositoryAsync):
@@ -103,11 +103,9 @@ class ChatThreadRepository(PostgresRepositoryAsync):
             WHERE chat_id = %s
                 AND user_id = %s
         """
-        await self.connect()
-        if self.conn:
-            async with self.conn.cursor() as cur:
-                await cur.execute(sql, (chat_id, user_id))
-                deleted = cur.rowcount > 0
-                await self.conn.commit()
-            return deleted
+        async with self._connection() as conn:
+            if conn:
+                async with conn.cursor() as cur:
+                    await cur.execute(sql, (chat_id, user_id))
+                    return cur.rowcount > 0
         return False

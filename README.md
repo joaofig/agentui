@@ -57,6 +57,8 @@ MOJEEK_API_KEY=replace-with-your-mojeek-key
 
 Use a model name and endpoint supported by your provider. `OPENAI_API_KEY` and the model service are needed for chat and embeddings; `MOJEEK_API_KEY` enables the web-search tool. Embeddings default to `qwen3-embedding-8b` with 1536 dimensions. If overriding them, set `AGENT_EMBED_MODEL` and `AGENT_EMBED_DIM` in the process environment before starting the app; the schema's vector dimension must match. The application also accepts `POSTGRES_URL` instead of the individual PostgreSQL variables. If `POSTGRES_URL` is unset, `POSTGRES_HOST` defaults to `localhost` and `POSTGRES_PORT` defaults to `5432`; database name, user, and password must still be provided.
 
+The application opens a Psycopg connection pool at startup and closes it at shutdown; no PostgreSQL deployment change is required. The async pool defaults to a minimum of `1` and maximum of `10` connections, with a `30`-second checkout timeout. Override these values with `POSTGRES_POOL_MIN_SIZE`, `POSTGRES_POOL_MAX_SIZE`, and `POSTGRES_POOL_TIMEOUT`. These limits apply per application process, so size them against the PostgreSQL connection limit and the number of app workers. Repository operations use a connection only for the duration of a transaction. The SQL console can change session settings, so connections are reset before reuse.
+
 Initialize a new development database from the schema file:
 
 ```sh
