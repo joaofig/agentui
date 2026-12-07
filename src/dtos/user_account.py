@@ -54,4 +54,6 @@ class UserAccountDTO(BaseDTO):
             "updated_on": self.updated_on.isoformat(),
             "updated_by": self.updated_by,
             "change_pass": self.change_pass,
+            "display_updated_on": self.display_updated_on,
+            "display_created_on": self.display_created_on,
         }

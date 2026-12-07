@@ -74,6 +74,7 @@ class RagDocumentGrid(View):
                 "align": "left",
                 "filter": "agTextColumnFilter",
                 "floatingFilter": False,
+                "width": 70,
             },
             {
                 "headerName": "Language",
@@ -82,10 +83,11 @@ class RagDocumentGrid(View):
                 "align": "left",
                 "filter": "agTextColumnFilter",
                 "floatingFilter": False,
+                "width": 70,
             },
             {
                 "headerName": "Created On",
-                "field": "created_on",
+                "field": "display_created_on",
                 "sortable": True,
                 "align": "left",
                 "filter": "agTextColumnFilter",
@@ -93,7 +95,7 @@ class RagDocumentGrid(View):
             },
             {
                 "headerName": "Updated On",
-                "field": "updated_on",
+                "field": "display_updated_on",
                 "sortable": True,
                 "align": "left",
                 "filter": "agTextColumnFilter",

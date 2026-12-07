@@ -20,14 +20,14 @@ def common_header() -> ui.column:
             with (
                 ui.column(),
                 ui.button(icon="menu").classes("text-xs").props("padding=xs"),
-                ui.menu(),
+                ui.menu().props("dense"),
             ):
-                ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat"))
-                ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs"))
-                ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills"))
-                ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin"))
+                ui.menu_item("Chat", on_click=lambda: ui.navigate.to("/chat")).props("dense")
+                ui.menu_item("Documents", on_click=lambda: ui.navigate.to("/docs")).props("dense")
+                ui.menu_item("Skills", on_click=lambda: ui.navigate.to("/skills")).props("dense")
+                ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin")).props("dense")
                 ui.separator()
-                ui.menu_item("Logout", on_click=logout)
+                ui.menu_item("Logout", on_click=logout).props("dense")
             with ui.column():
                 ui.label("Document Agent").classes("font-bold text-xl")
         ui.separator()

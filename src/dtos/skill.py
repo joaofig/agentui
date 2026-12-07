@@ -55,4 +55,6 @@ class SkillDTO(BaseDTO):
             "created_by": self.created_by,
             "updated_on": self.updated_on,
             "updated_by": self.updated_by,
+            "display_updated_on": self.display_updated_on,
+            "display_created_on": self.display_created_on,
         }

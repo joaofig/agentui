@@ -20,6 +20,8 @@ class AgentContextDTO(BaseDTO):
             "user_id": self.user_id,
             "user_name": self.user_name,
             "context_name": self.context_name,
+            "display_updated_on": self.display_updated_on,
+            "display_created_on": self.display_created_on,
         }
 
     @classmethod
