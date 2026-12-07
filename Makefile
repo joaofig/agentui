@@ -15,7 +15,7 @@ podman-run:
 		-e POSTGRES_DB=postgres \
 		-e POSTGRES_PASSWORD=ai-agent \
 		-p 5434:5432 \
-		-v postgres-volume:~/data/postgres \
+		-v $(HOME)/data/postgres:/var/lib/postgresql/data \
 		-d pgvector/pgvector:pg17-trixie
 
 docker-run:
@@ -25,7 +25,7 @@ docker-run:
 		-e POSTGRES_DB=postgres \
 		-e POSTGRES_PASSWORD=ai-agent \
 		-p 5434:5432 \
-		-v postgres-volume:~/data/postgres \
+		-v $(HOME)/data/postgres:/var/lib/postgresql/data \
 		-d pgvector/pgvector:pg17-trixie
 
 prune-docker:
