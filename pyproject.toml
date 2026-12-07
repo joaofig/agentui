@@ -44,6 +44,10 @@ quote-style = "double"
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
+filterwarnings = [
+    # PyMuPDF documents this warning for older macOS SWIG builds: https://pymupdf.readthedocs.io/en/latest/installation.html#deprecation-warnings-on-macos
+    "ignore:builtin type (SwigPyPacked|SwigPyObject|swigvarlink) has no __module__ attribute:DeprecationWarning",
+]
 
 [tool.uv.sources]
 nicemvvm = { path = "../nicemvvm", editable = true }
