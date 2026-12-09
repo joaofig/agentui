@@ -3,7 +3,7 @@ from typing import Any, Self
 
 from pydantic import Field
 
-from dtos.base import BaseDTO
+from src.dtos.base import BaseDTO
 
 
 class RagDocumentDTO(BaseDTO):

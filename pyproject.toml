@@ -57,3 +57,6 @@ mojeek_haystack = { path = "../mojeek-haystack", editable = true }
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.ty.environment]
+root = ["./src"]

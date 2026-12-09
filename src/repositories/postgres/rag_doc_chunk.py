@@ -5,7 +5,7 @@ from typing import LiteralString
 from loguru import logger
 from nicemvvm.tools.user import get_user_name
 
-from dtos.search_hit import SearchHit
+from src.dtos.search_hit import SearchHit
 from src.dtos.rag_doc_chunk import RagDocumentChunkDTO
 from src.repositories.postgres.base import PostgresRepositoryAsync
 

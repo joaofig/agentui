@@ -2,7 +2,7 @@ from nicegui import ui
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
 
-from views.thread_view import ChatThreadView
+from src.views.thread_view import ChatThreadView
 
 
 class ChatView(View):

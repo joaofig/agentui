@@ -1,6 +1,6 @@
 from typing import Any, LiteralString, cast
 
-from dtos.rag_document import RagDocumentDTO
+from src.dtos.rag_document import RagDocumentDTO
 from src.repositories.postgres.base import PostgresRepositoryAsync
 
 

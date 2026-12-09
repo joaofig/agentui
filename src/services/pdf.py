@@ -6,7 +6,7 @@ from beartype import beartype
 from haystack import Document, component
 from pymupdf import pymupdf
 
-from services.text import clean_block
+from src.services.text import clean_block
 
 
 @component

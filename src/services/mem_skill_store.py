@@ -1,7 +1,7 @@
 from haystack.dataclasses import FileContent, ImageContent, SkillInfo
 from haystack.skill_stores.types import SkillStore
 
-from repositories.postgres.skill import SkillRepository
+from src.repositories.postgres.skill import SkillRepository
 
 
 class MemSkillStore(SkillStore):

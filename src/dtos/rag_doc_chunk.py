@@ -1,6 +1,6 @@
 from typing import Self
 
-from dtos.base import ReadOnlyDTO
+from src.dtos.base import ReadOnlyDTO
 
 
 class RagDocumentChunkDTO(ReadOnlyDTO):

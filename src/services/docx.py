@@ -3,7 +3,7 @@ import io
 from beartype import beartype
 from docx import Document
 
-from services.text import clean_block
+from src.services.text import clean_block
 
 
 @beartype

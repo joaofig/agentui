@@ -3,7 +3,7 @@ from typing import Any, LiteralString, cast
 
 from psycopg.types.json import Jsonb
 
-from dtos.chat_thread import ChatThreadDTO
+from src.dtos.chat_thread import ChatThreadDTO
 from src.repositories.postgres.base import PostgresRepositoryAsync
 
 

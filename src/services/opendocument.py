@@ -5,7 +5,7 @@ from xml.etree import ElementTree
 
 from beartype import beartype
 
-from services.text import clean_block
+from src.services.text import clean_block
 
 _OFFICE_NS = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
 _TEXT_NS = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"

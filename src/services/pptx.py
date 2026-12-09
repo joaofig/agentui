@@ -5,7 +5,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.shapes.base import BaseShape
 
-from services.text import clean_block
+from src.services.text import clean_block
 
 
 def _extract_shape_text(shape: BaseShape) -> list[str]:

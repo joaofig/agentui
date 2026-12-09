@@ -6,8 +6,8 @@ from urllib.parse import quote
 from fastapi import APIRouter, HTTPException
 from starlette.responses import Response
 
-from repositories.postgres.rag_document import RagDocumentRepository
-from services.document_thumbnail import (
+from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.services.document_thumbnail import (
     MAX_THUMBNAIL_DIMENSION,
     LibreOfficeTimeoutError,
     LibreOfficeUnavailableError,
