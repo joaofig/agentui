@@ -35,7 +35,7 @@ class RagDocumentRepository(PostgresRepositoryAsync):
                     updated_on, updated_by
         FROM        public.rag_document
         WHERE       org_id = %s
-        ORDER BY    created_on
+        ORDER BY    title
         """
         result = await self.execute_query(sql, (org_id,))
         return [RagDocumentDTO.from_dict(cast(dict[str, Any], row)) for row in result]

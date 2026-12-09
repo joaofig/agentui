@@ -141,6 +141,7 @@ class RagDocumentGrid(View):
 
         dialog = RagDocumentDialog(vm)
         if await dialog.show() == "save":
+            await vm.call("save")
             await self.vm.call("load", org_id=vm.org_id)
 
     async def _row_selection_changed(self, event: Any) -> None:

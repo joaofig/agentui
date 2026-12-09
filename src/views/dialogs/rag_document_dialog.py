@@ -148,7 +148,6 @@ class RagDocumentDialog(View):
                     "A document with these details already exists.", type="negative"
                 )
                 return
-            await self.vm.call("save")
         except Exception as ex:
             ui.notify(f"The document could not be saved: {ex}", type="negative")
             return

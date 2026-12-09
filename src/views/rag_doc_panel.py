@@ -75,6 +75,7 @@ class RagDocumentPanel(View):
         dialog = RagDocumentDialog(vm)
         result = await dialog.show()
         if result == "save":
+            await vm.call("save")
             await self.vm.call("load", org_id=vm.org_id)
 
     async def _on_download(self) -> None:
