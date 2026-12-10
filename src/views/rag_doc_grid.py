@@ -30,7 +30,7 @@ class RagDocumentGrid(View):
             {
                 "headerName": "Edit",
                 "field": "rag_doc_id",
-                "width": 50,
+                "width": 40,
                 ":cellRenderer": """
                 (params) => {
                     const btn = document.createElement('button');
