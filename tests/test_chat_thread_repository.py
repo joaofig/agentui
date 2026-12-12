@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 
 from psycopg.types.json import Jsonb
 
-from dtos.chat_thread import ChatThreadDTO
-from repositories.postgres.chat_thread import ChatThreadRepository
+from src.dtos.chat_thread import ChatThreadDTO
+from src.repositories.postgres.chat_thread import ChatThreadRepository
 
 
 class FakeCursor:

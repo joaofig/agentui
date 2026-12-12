@@ -3,10 +3,10 @@ from nicemvvm.tools.tasks import ManagedTasks
 
 from src.services.mem_skill_store import MemSkillStore
 from src.services.user import get_org_id
-from src.views.chat_view import ChatView
 from src.viewmodels.chat import ChatViewModel
 from src.viewmodels.chat_threads import ChatThreadsViewModel
 from src.views.chat_threads import ChatThreadsView
+from src.views.chat_view import ChatView
 
 
 class ChatPanel:

@@ -1,9 +1,10 @@
-import asyncio
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from nicemvvm.tools.singleton import singleton
-from psycopg import AsyncConnection, Connection, rows
-from psycopg_pool import AsyncConnectionPool, ConnectionPool
+from psycopg import AsyncConnection, rows
+from psycopg_pool import AsyncConnectionPool
 
 from src.repositories.postgres.client import get_postgres_dsn
 
@@ -42,77 +43,93 @@ async def _reset_async_connection(conn: AsyncConnection) -> None:
         await conn.set_autocommit(False)
 
 
-def _reset_sync_connection(conn: Connection) -> None:
-    """Clear server-side session state before a sync connection is reused."""
-    if not conn.autocommit:
-        conn.autocommit = True
-    try:
-        conn.execute("DISCARD ALL")
-    finally:
-        conn.autocommit = False
-
-
 @singleton
 class PostgresPool:
-    _async_pool: AsyncConnectionPool | None = None
-    _sync_pool: ConnectionPool | None = None
-    _async_leases: set[int] = set()
-    _sync_leases: set[int] = set()
+    """Own the application-wide async pool used by interactive code.
 
-    def __init__(self):
-        self._async_pool = None
-        self._sync_pool = None
+    The pool lives in the NiceGUI server process only. Code running under
+    `run.cpu_bound` executes in worker processes and must open its own ad-hoc
+    connections with `connect_postgres_sync` instead.
+    """
 
-    def __del__(self):
-        if self._sync_pool is not None:
-            self._sync_pool.close()
-        if self._async_pool is not None:
-            asyncio.run(self._async_pool.close())
+    def __init__(self) -> None:
+        self._pool: AsyncConnectionPool | None = None
+        self._leases: set[int] = set()
 
-    async def open_async(self) -> AsyncConnectionPool | None:
-        if self._async_pool is None:
-            min_size, max_size, timeout = _pool_settings()
-            pool = AsyncConnectionPool(
-                get_postgres_dsn(),
-                min_size=min_size,
-                max_size=max_size,
-                timeout=timeout,
-                open=False,
-                kwargs={
-                    "row_factory": rows.dict_row,
-                    # DISCARD ALL clears prepared statements along with other session state.
-                    "prepare_threshold": None,
-                },
-                reset=_reset_async_connection,
-            )
-            try:
-                await pool.open(wait=True, timeout=timeout)
-            except BaseException:
-                await pool.close()
-                raise
-            self._async_pool = pool
-        return self._async_pool
+    @property
+    def pool(self) -> AsyncConnectionPool:
+        """Return the open asynchronous pool.
 
-    def open_sync(self) -> ConnectionPool | None:
-        if self._sync_pool is None:
-            min_size, max_size, timeout = _pool_settings()
-            pool = ConnectionPool(
-                get_postgres_dsn(),
-                min_size=min_size,
-                max_size=max_size,
-                timeout=timeout,
-                open=False,
-                kwargs={
-                    "row_factory": rows.dict_row,
-                    # DISCARD ALL clears prepared statements along with other session state.
-                    "prepare_threshold": None,
-                },
-                reset=_reset_sync_connection,
-            )
-            try:
-                pool.open(wait=True, timeout=timeout)
-            except BaseException:
-                pool.close()
-                raise
-            self._sync_pool = pool
-        return self._sync_pool
+        Returns:
+            The open asynchronous connection pool.
+
+        Raises:
+            RuntimeError: If application startup has not opened the pool.
+        """
+        if self._pool is None:
+            raise RuntimeError("The asynchronous PostgreSQL pool has not been opened.")
+        return self._pool
+
+    async def open(self) -> None:
+        """Create and open the pool; later calls are no-ops."""
+        if self._pool is not None:
+            return
+
+        min_size, max_size, timeout = _pool_settings()
+        pool = AsyncConnectionPool(
+            get_postgres_dsn(),
+            min_size=min_size,
+            max_size=max_size,
+            timeout=timeout,
+            open=False,
+            kwargs={
+                "row_factory": rows.dict_row,
+                # DISCARD ALL clears prepared statements along with other session state.
+                "prepare_threshold": None,
+            },
+            reset=_reset_async_connection,
+        )
+        try:
+            await pool.open(wait=True, timeout=timeout)
+        except BaseException:
+            await pool.close()
+            raise
+        self._pool = pool
+
+    async def close(self) -> None:
+        """Close the pool and forget any outstanding leases."""
+        pool, self._pool = self._pool, None
+        self._leases.clear()
+        if pool is not None:
+            await pool.close()
+
+    async def getconn(self) -> AsyncConnection:
+        """Check out a connection from the pool.
+
+        Returns:
+            A connection lease that must be returned with `putconn`.
+        """
+        conn = await self.pool.getconn()
+        self._leases.add(id(conn))
+        return conn
+
+    async def putconn(self, conn: AsyncConnection) -> None:
+        """Return a connection lease to the pool.
+
+        Args:
+            conn: Connection to return. Non-pool connections are left untouched.
+        """
+        if id(conn) in self._leases:
+            self._leases.remove(id(conn))
+            await self.pool.putconn(conn)
+
+    @asynccontextmanager
+    async def connection(self) -> AsyncIterator[AsyncConnection]:
+        """Yield a pooled connection with transaction handling.
+
+        Yields:
+            A checked-out connection. Successful work is committed and failures
+            are rolled back before the connection is returned to the pool.
+        """
+        async with self.pool.connection() as conn:
+            yield conn
