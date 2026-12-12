@@ -5,9 +5,9 @@ from nicegui import background_tasks, binding
 from nicemvvm.tools.user import get_user_name
 from nicemvvm.viewmodels.view_model import ViewModel
 
-from src.services.rag_service import RagService
 from src.dtos.rag_document import RagDocumentDTO
 from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.services.rag_service import RagService
 
 
 @binding.bindable_dataclass

@@ -5,7 +5,12 @@ from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 from src.repositories.postgres import client as postgres_client
-from src.repositories.postgres.base import PostgresRepositoryAsync
+from src.repositories.postgres import pool as postgres_pool
+from src.repositories.postgres.base import (
+    PostgresRepositoryAsync,
+    PostgresRepositorySync,
+)
+from src.repositories.postgres.pool import PostgresPool
 from src.viewmodels.sql import run_query
 
 
@@ -32,15 +37,15 @@ class PostgresPoolSettingsTests(unittest.TestCase):
             ),
             self.assertRaisesRegex(ValueError, "pool settings"),
         ):
-            postgres_client._pool_settings()
+            postgres_pool._pool_settings()
 
 
 class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
-        await postgres_client.close_postgres_pools()
+        await PostgresPool().close()
 
     async def asyncTearDown(self) -> None:
-        await postgres_client.close_postgres_pools()
+        await PostgresPool().close()
 
     async def test_opens_bounded_async_pool_and_closes_it(self) -> None:
         """Open once with configured bounds and close during shutdown."""
@@ -48,16 +53,16 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
         pool.open = AsyncMock()
         pool.close = AsyncMock()
         with (
-            patch.object(postgres_client, "_pool_settings", return_value=(2, 8, 12.0)),
+            patch.object(postgres_pool, "_pool_settings", return_value=(2, 8, 12.0)),
             patch.object(
-                postgres_client, "get_postgres_dsn", return_value="postgresql://db/app"
+                postgres_pool, "get_postgres_dsn", return_value="postgresql://db/app"
             ),
             patch.object(
-                postgres_client, "AsyncConnectionPool", return_value=pool
+                postgres_pool, "AsyncConnectionPool", return_value=pool
             ) as factory,
         ):
-            await postgres_client.open_postgres_pool_async()
-            await postgres_client.open_postgres_pool_async()
+            await PostgresPool().open()
+            await PostgresPool().open()
 
             factory.assert_called_once()
             self.assertEqual(factory.call_args.kwargs["min_size"], 2)
@@ -65,15 +70,15 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(factory.call_args.kwargs["timeout"], 12.0)
             self.assertEqual(
                 factory.call_args.kwargs["kwargs"]["row_factory"],
-                postgres_client.rows.dict_row,
+                postgres_pool.rows.dict_row,
             )
             self.assertIsNone(factory.call_args.kwargs["kwargs"]["prepare_threshold"])
             pool.open.assert_awaited_once_with(wait=True, timeout=12.0)
 
-            await postgres_client.close_postgres_pools()
+            await PostgresPool().close()
 
         pool.close.assert_awaited_once()
-        self.assertIsNone(postgres_client._async_pool)
+        self.assertIsNone(PostgresPool()._pool)
 
     async def test_failed_pool_open_cleans_up_and_can_retry(self) -> None:
         """Do not retain a pool instance if startup cannot open it."""
@@ -81,15 +86,15 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
         pool.open = AsyncMock(side_effect=RuntimeError("database unavailable"))
         pool.close = AsyncMock()
         with (
-            patch.object(postgres_client, "_pool_settings", return_value=(1, 5, 2.0)),
-            patch.object(postgres_client, "get_postgres_dsn", return_value="dsn"),
-            patch.object(postgres_client, "AsyncConnectionPool", return_value=pool),
+            patch.object(postgres_pool, "_pool_settings", return_value=(1, 5, 2.0)),
+            patch.object(postgres_pool, "get_postgres_dsn", return_value="dsn"),
+            patch.object(postgres_pool, "AsyncConnectionPool", return_value=pool),
             self.assertRaisesRegex(RuntimeError, "database unavailable"),
         ):
-            await postgres_client.open_postgres_pool_async()
+            await PostgresPool().open()
 
         pool.close.assert_awaited_once()
-        self.assertIsNone(postgres_client._async_pool)
+        self.assertIsNone(PostgresPool()._pool)
 
     async def test_concurrent_checkouts_are_returned_to_the_pool(self) -> None:
         """Track and return concurrent async connection leases independently."""
@@ -98,32 +103,30 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
         pool.getconn = AsyncMock(side_effect=[conn_one, conn_two])
         pool.putconn = AsyncMock()
         pool.close = AsyncMock()
-        postgres_client._async_pool = pool
+        PostgresPool()._pool = pool
 
         leases = await asyncio.gather(
-            postgres_client.get_postgres_client_async(),
-            postgres_client.get_postgres_client_async(),
+            PostgresPool().getconn(),
+            PostgresPool().getconn(),
         )
         self.assertEqual(leases, [conn_one, conn_two])
 
-        await asyncio.gather(
-            *(postgres_client.release_postgres_client_async(conn) for conn in leases)
-        )
+        await asyncio.gather(*(PostgresPool().putconn(conn) for conn in leases))
 
         self.assertEqual(pool.putconn.await_count, 2)
-        self.assertFalse(postgres_client._async_leases)
+        self.assertFalse(PostgresPool()._leases)
 
     async def test_checkout_timeout_is_propagated_without_a_lease(self) -> None:
         """Propagate pool exhaustion without recording a connection lease."""
         pool = MagicMock()
         pool.getconn = AsyncMock(side_effect=TimeoutError("pool exhausted"))
         pool.close = AsyncMock()
-        postgres_client._async_pool = pool
+        PostgresPool()._pool = pool
 
         with self.assertRaisesRegex(TimeoutError, "pool exhausted"):
-            await postgres_client.get_postgres_client_async()
+            await PostgresPool().getconn()
 
-        self.assertFalse(postgres_client._async_leases)
+        self.assertFalse(PostgresPool()._leases)
 
     async def test_reset_discards_session_state(self) -> None:
         """Run DISCARD ALL outside a transaction before returning a connection."""
@@ -132,36 +135,22 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
         conn.set_autocommit = AsyncMock()
         conn.execute = AsyncMock()
 
-        await postgres_client._reset_async_connection(conn)
+        await postgres_pool._reset_async_connection(conn)
 
         conn.set_autocommit.assert_has_awaits([call(True), call(False)])
         conn.execute.assert_awaited_once_with("DISCARD ALL")
 
-    async def test_sync_pool_is_lazy_and_returns_each_lease(self) -> None:
-        """Create the synchronous pool on first use and return its leases."""
-        conn_one, conn_two = object(), object()
-        pool = MagicMock()
-        pool.getconn.side_effect = [conn_one, conn_two]
-        pool.open = MagicMock()
-        pool.close = MagicMock()
-        with (
-            patch.object(postgres_client, "_pool_settings", return_value=(1, 4, 5.0)),
-            patch.object(postgres_client, "get_postgres_dsn", return_value="dsn"),
-            patch.object(
-                postgres_client, "ConnectionPool", return_value=pool
-            ) as factory,
-        ):
-            leases = [
-                postgres_client.get_postgres_client_sync(),
-                postgres_client.get_postgres_client_sync(),
-            ]
-            self.assertEqual(leases, [conn_one, conn_two])
-            factory.assert_called_once()
+    def test_sync_repository_uses_an_ad_hoc_connection(self) -> None:
+        """Open a fresh sync connection per operation and close it afterwards."""
+        conn = MagicMock()
+        with patch(
+            "src.repositories.postgres.base.connect_postgres_sync", return_value=conn
+        ) as connect:
+            PostgresRepositorySync().execute_query("UPDATE t SET x = 1")
 
-            for conn in leases:
-                postgres_client.release_postgres_client_sync(conn)
-
-        self.assertEqual(pool.putconn.call_count, 2)
+        connect.assert_called_once_with()
+        conn.commit.assert_called_once()
+        conn.close.assert_called_once()
 
     async def test_sql_console_query_uses_the_pool_context(self) -> None:
         """Run SQL-console queries inside a checked-out pool context."""
@@ -180,11 +169,10 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
             yield conn
 
         pool.connection = connection
+        pool.close = AsyncMock()
+        PostgresPool()._pool = pool
 
-        with patch(
-            "src.repositories.postgres.base.get_async_postgres_pool", return_value=pool
-        ):
-            records, schema = await run_query("SELECT 7 AS id")
+        records, schema = await run_query("SELECT 7 AS id")
 
         self.assertEqual(records, [{"id": 7}])
         self.assertEqual(schema, ["id"])
@@ -199,10 +187,7 @@ class PostgresPoolTests(unittest.IsolatedAsyncioTestCase):
         repository.connect = AsyncMock(return_value=conn)  # type: ignore[method-assign]
 
         with (
-            patch(
-                "src.repositories.postgres.base.release_postgres_client_async",
-                new_callable=AsyncMock,
-            ) as release,
+            patch.object(PostgresPool(), "putconn", new_callable=AsyncMock) as release,
             self.assertRaisesRegex(RuntimeError, "query failed"),
         ):
             async with repository._connection():
