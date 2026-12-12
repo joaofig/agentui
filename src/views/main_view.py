@@ -3,10 +3,12 @@ from nicemvvm.tools.tasks import ManagedTasks
 from nicemvvm.tools.user import add_inactivity_timeout, logout
 
 from src.viewmodels.rag_document_list import RagDocumentListViewModel
+from src.viewmodels.rag_evaluation_case_list import RagEvaluationCaseListViewModel
 from src.viewmodels.skill_list import SkillListViewModel
 from src.views.admin.admin_panel import AdminPanel
 from src.views.chat_panel import ChatPanel
 from src.views.rag_doc_panel import RagDocumentPanel
+from src.views.rag_evaluation_case_panel import RagEvaluationCasePanel
 from src.views.skill_panel import SkillPanel
 
 
@@ -30,6 +32,10 @@ def common_header() -> ui.column:
                 ).props("dense")
                 ui.menu_item(
                     "Skills", on_click=lambda: ui.navigate.to("/skills")
+                ).props("dense")
+                ui.menu_item(
+                    "Evaluation Cases",
+                    on_click=lambda: ui.navigate.to("/evaluation-cases"),
                 ).props("dense")
                 ui.menu_item("Admin", on_click=lambda: ui.navigate.to("/admin")).props(
                     "dense"
@@ -61,6 +67,14 @@ def skills_view():
         skill_list_vm = SkillListViewModel()
         SkillPanel(skill_list_vm)
         ManagedTasks().create(skill_list_vm.call("load"))
+
+
+@ui.page("/evaluation-cases")
+def evaluation_cases_view():
+    with common_header():
+        case_list_vm = RagEvaluationCaseListViewModel()
+        RagEvaluationCasePanel(case_list_vm)
+        ManagedTasks().create(case_list_vm.call("load"))
 
 
 @ui.page("/admin")

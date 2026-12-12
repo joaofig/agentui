@@ -1,6 +1,6 @@
 # AgentUI
 
-AgentUI is a NiceGUI web application for authenticated AI chat, document-backed research, and reusable skills. Chat conversations, user accounts, skills, and document knowledge are persisted in PostgreSQL; the agent can combine web search, Python execution, and the local document index when answering questions.
+AgentUI is a NiceGUI web application for authenticated AI chat, document-backed research, reusable skills, and RAG evaluation-case management. Chat conversations, user accounts, skills, document knowledge, and evaluation cases are persisted in PostgreSQL; the schema and repositories also support evaluation executions and metrics, while the current evaluation UI manages cases only. The agent can combine web search, Python execution, and the local document index when answering questions.
 
 ## Requirements
 
@@ -9,20 +9,21 @@ AgentUI is a NiceGUI web application for authenticated AI chat, document-backed 
 - Docker or Podman
 - An OpenAI-compatible chat and embedding service for AI features
 - A Mojeek API key for web search
-- The sibling `nicemvvm` checkout described below
+- The sibling `nicemvvm` and `mojeek-haystack` checkouts described below
 
 ## Development setup
 
 ### Install the project
 
-`pyproject.toml` configures `nicemvvm` as an editable local dependency at `../nicemvvm`. From the AgentUI repository root, clone or otherwise make that project available at the sibling path, then sync the environment:
+`pyproject.toml` configures `nicemvvm` and `mojeek-haystack` as editable local dependencies at `../nicemvvm` and `../mojeek-haystack`. From the AgentUI repository root, clone or otherwise make both projects available at those sibling paths, then sync the environment:
 
 ```sh
 git clone https://github.com/joaofig/nicemvvm.git ../nicemvvm
+git clone https://github.com/joaofig/mojeek-haystack.git ../mojeek-haystack
 uv sync
 ```
 
-If the sibling checkout already exists, skip the clone command. Run application and test commands from this repository root.
+If either sibling checkout already exists, skip its clone command. Run application and test commands from this repository root.
 
 ### Start PostgreSQL in a container
 
@@ -75,6 +76,12 @@ uv run main.py
 
 Open <http://localhost:8080>. The app listens on port `8080` by default; set `PORT` to use another port. Sign in with the seeded `admin` / `ai-agent` credentials after initializing the schema.
 
+### Manage RAG evaluation cases
+
+Open **Evaluation Cases** from the navigation menu (or visit <http://localhost:8080/evaluation-cases>) to create, edit, refresh, and delete evaluation cases. The list is scoped to an organization and currently defaults to organization ID `1`; the page does not provide an organization selector. Each case includes a title, description, user input, reference answer, and optional reference contexts. Title and user input are required. Deleting a case that has evaluation executions is prevented because those executions reference the case.
+
+The current UI manages evaluation-case definitions only; it does not start evaluations or display execution results and metrics.
+
 Useful project commands:
 
 ```sh
@@ -88,12 +95,12 @@ The `Makefile` also defines `test`, `check`, and `format` targets.
 The project separates the NiceGUI interface and its state coordination from application services and PostgreSQL persistence:
 
 - **Application entry and access control — `main.py`:** Loads environment configuration, starts NiceGUI, mounts the document router, provides the login page, and restricts application pages to authenticated sessions. Session inactivity triggers logout.
-- **Page composition and UI — `src/views/`:** `src/views/main_view.py` assembles the chat, documents, skills, and admin pages. The remaining view components implement the panels, grids, dialogs, and chat/thread display.
+- **Page composition and UI — `src/views/`:** `src/views/main_view.py` assembles the chat, documents, skills, evaluation cases, and admin pages. The remaining view components implement the panels, grids, dialogs, and chat/thread display.
 - **UI state and actions — `src/viewmodels/`:** View models use `nicemvvm` and NiceGUI bindings to coordinate UI state, asynchronous actions, and messages between components. For example, `ChatViewModel` streams agent replies and persists the resulting conversation.
-- **Data contracts and models — `src/dtos/` and `src/models/`:** DTOs carry account, conversation, skill, and document data between layers; models provide domain-facing operations.
-- **Persistence — `src/repositories/postgres/`:** Psycopg clients and table-specific repositories read and write users, chat threads, skills, documents, and document chunks. Database connection settings are centralized in `src/repositories/postgres/client.py`.
+- **Data contracts and models — `src/dtos/` and `src/models/`:** DTOs carry account, conversation, skill, document, and RAG evaluation data between layers; models provide domain-facing operations.
+- **Persistence — `src/repositories/postgres/`:** Psycopg clients and table-specific repositories read and write users, chat threads, skills, documents, document chunks, evaluation cases, executions, and metrics. Database connection settings are centralized in `src/repositories/postgres/client.py`.
 - **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with a chat model and tools for Mojeek web search, current time, limited Python execution, skills, and knowledge-base lookup. `RagService` extracts PDF text, groups it into chunks, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals. Other services handle PDF/text processing, user context, and document thumbnails.
 - **HTTP document endpoints — `src/routes/document_thumbnail.py`:** Exposes organization-scoped routes to download stored documents and render thumbnails. Office-document thumbnail rendering depends on a LibreOffice runtime; the project Dockerfile installs LibreOffice for its container image.
-- **Database definition — `db/postgres/create_table.sql`:** Defines organizations, users, chat threads, skills, documents, chunks, and their indexes, including the pgvector and full-text search support used by retrieval.
+- **Database definition — `db/postgres/create_table.sql`:** Defines organizations, users, chat threads, skills, documents, chunks, evaluation cases, executions, metrics, and their indexes, including the pgvector and full-text search support used by retrieval.
 
 A typical chat request moves from the NiceGUI view through its view model to `ChatAgent`; the agent invokes tools as needed, with repositories and services accessing PostgreSQL and external APIs. Document ingestion follows the document UI and view model into `RagService`, which stores the source document and its searchable chunks for later retrieval by chat.
