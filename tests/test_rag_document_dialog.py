@@ -82,10 +82,13 @@ class RagDocumentDialogSaveTests(unittest.IsolatedAsyncioTestCase):
         )
         dialog.dialog.submit.assert_not_called()
 
-    async def test_save_persists_a_new_document_when_no_duplicate_exists(self) -> None:
-        """Save and close a new document when no duplicate exists."""
+    async def test_save_submits_a_new_document_when_no_duplicate_exists(self) -> None:
+        """Close with "save" for a new document when no duplicate exists.
+
+        The calling view persists the document after the dialog closes.
+        """
         dialog, vm, _ = self.create_dialog()
-        vm.call.side_effect = [False, None]
+        vm.call.return_value = False
 
         with patch("src.views.dialogs.rag_document_dialog.ui.notify"):
             await dialog.save()
@@ -99,19 +102,18 @@ class RagDocumentDialogSaveTests(unittest.IsolatedAsyncioTestCase):
                     file_name="document.pdf",
                     content_type="application/pdf",
                 ),
-                call("save"),
             ],
         )
         dialog.dialog.submit.assert_called_once_with("save")
 
     async def test_save_skips_duplicate_lookup_for_existing_document(self) -> None:
-        """Update an existing document without checking for a duplicate."""
+        """Submit an existing document without checking for a duplicate."""
         dialog, vm, _ = self.create_dialog(rag_doc_id=12)
 
         with patch("src.views.dialogs.rag_document_dialog.ui.notify"):
             await dialog.save()
 
-        vm.call.assert_awaited_once_with("save")
+        vm.call.assert_not_awaited()
         dialog.dialog.submit.assert_called_once_with("save")
 
     async def test_save_keeps_dialog_open_when_duplicate_lookup_fails(self) -> None:

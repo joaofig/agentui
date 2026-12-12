@@ -5,8 +5,8 @@ from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
-from dtos.rag_document import RagDocumentDTO
-from repositories.postgres.rag_document import RagDocumentRepository
+from src.dtos.rag_document import RagDocumentDTO
+from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.viewmodels.rag_document import RagDocumentViewModel
 
 

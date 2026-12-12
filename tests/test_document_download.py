@@ -7,8 +7,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from dtos.rag_document import RagDocumentDTO
-from routes import document_thumbnail
+from src.dtos.rag_document import RagDocumentDTO
+from src.routes import document_thumbnail
 
 
 class RagDocumentDownloadRouteTests(unittest.TestCase):

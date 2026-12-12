@@ -3,8 +3,8 @@ from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock
 
-from dtos.skill import SkillDTO
-from repositories.postgres.skill import SkillRepository
+from src.dtos.skill import SkillDTO
+from src.repositories.postgres.skill import SkillRepository
 
 
 class FakeCursor:
