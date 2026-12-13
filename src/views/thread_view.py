@@ -64,7 +64,27 @@ class ChatThreadView(View):
                 )
                 .bind_visibility_from(self.vm, target_name="reason_visible")
             )
+
+            with ui.context_menu():
+                ui.menu_item("Save as DOCX", on_click=self._export_docx).props("dense")
         self.thread.scroll_to(percent=1.0)
+
+    async def _export_docx(self) -> None:
+        try:
+            document = await self.vm.call("export_docx")
+        except Exception:  # noqa: BLE001
+            ui.notify("Failed to export this conversation.", color="negative")
+            return
+
+        if document is None:
+            ui.notify("This conversation is not available for export.", color="warning")
+            return
+
+        ui.download(
+            document,
+            "chat-thread.docx",
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
 
     def _update_scroll(self, a: Any) -> Any:
         if len(a) > 0:
