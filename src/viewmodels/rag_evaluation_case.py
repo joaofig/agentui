@@ -7,9 +7,9 @@ from nicemvvm.tools.user import get_user_name
 from nicemvvm.viewmodels.view_model import ViewModel
 
 from src.dtos.rag_evaluation_case import RagEvaluationCaseDTO
-from src.repositories.postgres.rag_evaluation_case import (
-    RagEvaluationCaseRepository,
-)
+from src.models.rag_evaluation_case import RagEvaluationCaseModel
+
+RagEvaluationCaseRepository = RagEvaluationCaseModel
 
 
 @binding.bindable_dataclass

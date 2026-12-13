@@ -4,9 +4,9 @@ from nicegui import binding
 from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
 
-from src.repositories.postgres.rag_evaluation_case import (
-    RagEvaluationCaseRepository,
-)
+from src.models.rag_evaluation_case import RagEvaluationCaseModel
+
+RagEvaluationCaseRepository = RagEvaluationCaseModel
 
 
 @binding.bindable_dataclass

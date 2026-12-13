@@ -6,8 +6,10 @@ from nicemvvm.tools.user import get_user_name
 from nicemvvm.viewmodels.view_model import ViewModel
 
 from src.dtos.rag_document import RagDocumentDTO
-from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.models.rag_document import RagDocumentModel
 from src.services.rag_service import RagService
+
+RagDocumentRepository = RagDocumentModel
 
 
 @binding.bindable_dataclass

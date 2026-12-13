@@ -4,7 +4,9 @@ from nicegui import binding
 from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
 
-from src.repositories.postgres.skill import SkillRepository
+from src.models.skill import SkillModel
+
+SkillRepository = SkillModel
 
 
 @binding.bindable_dataclass
