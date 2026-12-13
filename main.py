@@ -19,7 +19,7 @@ from src.views.main_view import chat_view
 
 # Top-level static routes like /favicon.ico must be unrestricted; otherwise the
 # middleware redirects them to /login.
-unrestricted_page_routes = {"/favicon.ico", "/login"}
+unrestricted_page_routes = {"/favicon.ico", "/login", "/static"}
 
 
 @app.add_middleware
@@ -191,6 +191,12 @@ app.add_static_file(
         os.path.dirname(__file__), "src/images", "support_agent_24dp_1F1F1F.png"
     ),
     url_path="/favicon.ico",
+)
+app.add_static_file(
+    local_file=os.path.join(
+        os.path.dirname(__file__), "static", "sw.js"
+    ),
+    url_path="/sw.js",
 )
 load_dotenv()
 ui.run(

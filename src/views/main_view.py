@@ -12,9 +12,10 @@ from src.views.rag_evaluation_case_panel import RagEvaluationCasePanel
 from src.views.skill_panel import SkillPanel
 
 
-def common_header() -> ui.column:
+def common_header(title: str = "") -> ui.column:
     context.client.content.classes("p-0")
-    ui.page_title("Document Agent")
+    page_title = f"Document Agent - {title}" if len(title) else "Document Agent"
+    ui.page_title(page_title)
     add_inactivity_timeout(300, logout)  # 5 minutes of inactivity
 
     with ui.column().classes("w-full h-screen p-4") as container:
@@ -43,19 +44,19 @@ def common_header() -> ui.column:
                 ui.separator()
                 ui.menu_item("Logout", on_click=logout).props("dense")
             with ui.column():
-                ui.label("Document Agent").classes("font-bold text-xl")
+                ui.label(page_title).classes("font-bold text-xl")
         ui.separator()
     return container
 
 
 def chat_view():
-    with common_header():
+    with common_header("Chat"):
         ChatPanel()
 
 
 @ui.page("/docs")
 def docs_view():
-    with common_header():
+    with common_header("Documents"):
         rag_doc_list_vm = RagDocumentListViewModel()
         RagDocumentPanel(rag_doc_list_vm)
         ManagedTasks().create(rag_doc_list_vm.call("load"))
@@ -63,7 +64,7 @@ def docs_view():
 
 @ui.page("/skills")
 def skills_view():
-    with common_header():
+    with common_header("Skills"):
         skill_list_vm = SkillListViewModel()
         SkillPanel(skill_list_vm)
         ManagedTasks().create(skill_list_vm.call("load"))
@@ -71,7 +72,7 @@ def skills_view():
 
 @ui.page("/evaluation-cases")
 def evaluation_cases_view():
-    with common_header():
+    with common_header("RAGAS"):
         case_list_vm = RagEvaluationCaseListViewModel()
         RagEvaluationCasePanel(case_list_vm)
         ManagedTasks().create(case_list_vm.call("load"))
@@ -79,7 +80,7 @@ def evaluation_cases_view():
 
 @ui.page("/admin")
 def admin_view():
-    with common_header():
+    with common_header("Admin"):
         user_role = app.storage.user.get("user_role", "User")
         if user_role == "Admin":
             AdminPanel()
