@@ -43,6 +43,14 @@ A task is done only when all of these pass:
   updated.
 
 
+## Agent Skills
+
+Reusable, agent-independent skills live in `.agents/skills/<name>/SKILL.md`.
+Read the matching `SKILL.md` before doing a task it covers:
+
+- `generate-viewmodel`: scaffold singular and list ViewModels plus their tests.
+
+
 ## Ignore
 
 Treat everything in `.gitignore` as off-limits to read or edit. On top of
