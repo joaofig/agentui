@@ -1,7 +1,9 @@
+import asyncio
 from typing import Any
 
 from src.dtos.chat_thread import ChatThreadDTO
 from src.repositories.postgres.chat_thread import ChatThreadRepository
+from src.services.chat_thread_docx import create_chat_thread_docx
 
 
 class ChatThreadModel:
@@ -29,6 +31,21 @@ class ChatThreadModel:
             The matching thread, or None when it does not exist.
         """
         return await self.repo.load(chat_id, user_id)
+
+    async def export_docx(self, chat_id: int, user_id: int) -> bytes | None:
+        """Export an owned chat thread as an in-memory Word document.
+
+        Args:
+            chat_id: ID of the thread to export.
+            user_id: ID of the user who owns the thread.
+
+        Returns:
+            The DOCX file contents, or None when no owned thread exists.
+        """
+        thread = await self.load(chat_id, user_id)
+        if thread is None:
+            return None
+        return await asyncio.to_thread(create_chat_thread_docx, thread)
 
     async def save(self, thread: ChatThreadDTO) -> dict[str, Any]:
         """Persist a chat thread.

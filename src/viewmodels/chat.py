@@ -42,6 +42,12 @@ class ChatViewModel(ViewModel):
 
     async def _on_call(self, msg: str, **kwargs) -> Any:
         match msg:
+            case "export_docx":
+                chat_id = self.chat_agent.chat_id
+                user_id = get_user_id()
+                if chat_id and user_id:
+                    return await self.repo.export_docx(chat_id, user_id)
+
             case "ask":
                 if self.prompt:
                     self.enabled = False
