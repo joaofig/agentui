@@ -4,7 +4,7 @@ from typing import Any
 from src.dtos.chat_thread import ChatThreadDTO
 from src.repositories.postgres.chat_thread import ChatThreadRepository
 from src.services.chat_thread_docx import create_chat_thread_docx
-
+from src.services.chat_thread_pdf import create_chat_thread_pdf
 
 class ChatThreadModel:
     repo: ChatThreadRepository = ChatThreadRepository()
@@ -46,6 +46,21 @@ class ChatThreadModel:
         if thread is None:
             return None
         return await asyncio.to_thread(create_chat_thread_docx, thread)
+
+    async def export_pdf(self, chat_id: int, user_id: int) -> bytes | None:
+        """Export an owned chat thread as an in-memory PDF document.
+
+        Args:
+            chat_id: ID of the thread to export.
+            user_id: ID of the user who owns the thread.
+
+        Returns:
+            The PDF file contents, or None when no owned thread exists.
+        """
+        thread = await self.load(chat_id, user_id)
+        if thread is None:
+            return None
+        return await asyncio.to_thread(create_chat_thread_pdf, thread)
 
     async def save(self, thread: ChatThreadDTO) -> dict[str, Any]:
         """Persist a chat thread.

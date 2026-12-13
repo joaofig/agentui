@@ -12,6 +12,23 @@ from src.services.chat_thread_docx import create_chat_thread_docx
 
 
 class ChatThreadDocxServiceTests(unittest.TestCase):
+    def test_renders_task_list_checkboxes(self) -> None:
+        """Render checked and unchecked task-list markers as text."""
+        thread = ChatThreadDTO(
+            chat_id=8,
+            user_id=3,
+            title="Tasks",
+            content=[ChatMessage.from_user("- [x] completed\n- [ ] pending").to_dict()],
+        )
+
+        document = Document(io.BytesIO(create_chat_thread_docx(thread)))
+        rendered_text = " ".join(
+            " ".join(paragraph.text.split()) for paragraph in document.paragraphs
+        )
+
+        self.assertIn("☑ completed", rendered_text)
+        self.assertIn("☐ pending", rendered_text)
+
     def test_renders_thread_messages_and_markdown_formatting(self) -> None:
         """Render visible conversation messages and common Markdown features."""
         thread = ChatThreadDTO(

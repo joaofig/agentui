@@ -53,6 +53,7 @@ class ChatThreadsView(View):
                         else:
                             list_item.classes(remove="bg-sky-200")
             with ui.context_menu():
+                ui.menu_item("New", on_click=self._new_thread).props("dense")
                 ui.menu_item("Delete", on_click=self._delete_thread).props("dense")
 
     async def _new_thread(self):
@@ -68,7 +69,7 @@ class ChatThreadsView(View):
 
     async def _delete_thread(self, args: ClickEventArguments):
         confirm = DeleteWarningDialog("Are you sure you want to delete the thread?")
-        if confirm.show() == "delete":
+        if await confirm.show() == "delete":
             await self.vm.call("delete", chat_id=self.chat_id)
 
     def _on_context_menu(self, chat_id: int):

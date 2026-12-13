@@ -85,17 +85,22 @@ def create_chat_thread_docx(thread: ChatThreadDTO) -> bytes:
 
 
 def _render_markdown(document: WordDocument, text: str) -> None:
-    html = markdown2.markdown(
-        text,
-        extras=["tables", "fenced-code-blocks", "task-lists", "code-friendly"],
-    )
-    parser = _MarkdownHtmlParser()
-    parser.feed(str(html))
-    for child in parser.root.children:
+    root = _parse_markdown(text)
+    for child in root.children:
         if isinstance(child, _HtmlNode):
             _render_block(document, child)
         elif child.strip():
             _add_paragraph(document, child)
+
+
+def _parse_markdown(text: str) -> _HtmlNode:
+    html = markdown2.markdown(
+        text,
+        extras=["tables", "fenced-code-blocks", "task_list", "code-friendly"],
+    )
+    parser = _MarkdownHtmlParser()
+    parser.feed(str(html))
+    return parser.root
 
 
 def _render_block(document: WordDocument, node: _HtmlNode) -> None:

@@ -1,8 +1,11 @@
+from typing import cast
+
 from nicegui import ui
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
 
 from src.views.thread_view import ChatThreadView
+from views.dialogs.export_format_dialog import ExportFormatDialog
 
 
 class ChatView(View):
@@ -29,6 +32,21 @@ class ChatView(View):
                 with ui.column().classes("flex-none"):
                     ui.button("Submit", on_click=self._send_prompt).classes("m-4")
                     ui.spinner(size="lg").bind_visibility_from(vm, "busy")
+                    ui.button("Export", on_click=self._export_thread).classes("m-4")
 
     async def _send_prompt(self):
         await self.vm.call("ask")
+
+    async def _export_thread(self):
+        dialog = ExportFormatDialog()
+        result = await dialog.show()
+        match result:
+            case "docx":
+                document: bytes = cast(bytes, await self.vm.call("export_docx"))
+                ui.download.content(document, filename="chat_thread.docx")
+            case "pdf":
+                document: bytes = cast(bytes, await self.vm.call("export_pdf"))
+                ui.download.content(document, filename="chat_thread.pdf")
+
+
+
