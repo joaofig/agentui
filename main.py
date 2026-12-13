@@ -193,9 +193,7 @@ app.add_static_file(
     url_path="/favicon.ico",
 )
 app.add_static_file(
-    local_file=os.path.join(
-        os.path.dirname(__file__), "static", "sw.js"
-    ),
+    local_file=os.path.join(os.path.dirname(__file__), "static", "sw.js"),
     url_path="/sw.js",
 )
 load_dotenv()
