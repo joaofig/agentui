@@ -7,9 +7,11 @@ from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
 
 from src.dtos.chat_thread import ChatThreadDTO
-from src.repositories.postgres.chat_thread import ChatThreadRepository
+from src.models.chat_thread import ChatThreadModel
 from src.services.chat_agent import ChatAgent
 from src.services.user import get_user_id
+
+ChatThreadRepository = ChatThreadModel
 
 
 @binding.bindable_dataclass

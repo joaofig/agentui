@@ -6,7 +6,9 @@ from nicemvvm.tools.user import get_user_name
 from nicemvvm.viewmodels.view_model import ViewModel
 
 from src.dtos.skill import SkillDTO
-from src.repositories.postgres.skill import SkillRepository
+from src.models.skill import SkillModel
+
+SkillRepository = SkillModel
 
 
 @binding.bindable_dataclass

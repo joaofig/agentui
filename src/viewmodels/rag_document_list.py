@@ -4,7 +4,9 @@ from nicegui import binding
 from nicemvvm.tools.observability import GridList
 from nicemvvm.viewmodels.view_model import ViewModel
 
-from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.models.rag_document import RagDocumentModel
+
+RagDocumentRepository = RagDocumentModel
 
 
 @binding.bindable_dataclass
