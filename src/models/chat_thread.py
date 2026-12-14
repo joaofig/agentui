@@ -6,6 +6,7 @@ from src.repositories.postgres.chat_thread import ChatThreadRepository
 from src.services.chat_thread_docx import create_chat_thread_docx
 from src.services.chat_thread_pdf import create_chat_thread_pdf
 
+
 class ChatThreadModel:
     repo: ChatThreadRepository = ChatThreadRepository()
 

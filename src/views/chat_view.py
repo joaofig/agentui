@@ -47,6 +47,3 @@ class ChatView(View):
             case "pdf":
                 document: bytes = cast(bytes, await self.vm.call("export_pdf"))
                 ui.download.content(document, filename="chat_thread.pdf")
-
-
-
