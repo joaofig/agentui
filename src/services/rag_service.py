@@ -264,7 +264,7 @@ class RagService:
         query_embedding: list[float] | None = None
 
         try:
-            query_embedding = embed_query(cleaned_query)
+            query_embedding = await asyncio.to_thread(embed_query, cleaned_query)
         except Exception as exc:  # noqa: BLE001 - degrade gracefully to keyword search
             logger.warning(
                 f"Failed to generate embedding for query '{cleaned_query}': {exc}. "
