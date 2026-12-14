@@ -116,6 +116,80 @@ def _odp_bytes(slide_texts: tuple[str | None, ...]) -> bytes:
 
 
 class RagServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_query_embedding_runs_off_the_event_loop_thread(self) -> None:
+        """Compute query embeddings outside the event-loop thread."""
+        service = RagService()
+        event_loop_thread = threading.get_ident()
+        embedding_threads: list[int] = []
+
+        def record_embedding_thread(query: str) -> list[float]:
+            embedding_threads.append(threading.get_ident())
+            return [0.1, 0.2]
+
+        with (
+            patch(
+                "src.services.rag_service.embed_query",
+                side_effect=record_embedding_thread,
+            ),
+            patch.object(
+                service.repository,
+                "hybrid_search",
+                new_callable=AsyncMock,
+                return_value=[],
+            ) as hybrid_search,
+        ):
+            await service.search(org_id=17, query="  searchable question  ")
+
+        self.assertEqual(len(embedding_threads), 1)
+        self.assertNotEqual(embedding_threads[0], event_loop_thread)
+        hybrid_search.assert_awaited_once_with(
+            org_id=17,
+            query="searchable question",
+            query_embedding=[0.1, 0.2],
+            limit=5,
+        )
+
+    async def test_query_embedding_failure_preserves_keyword_fallback(self) -> None:
+        """Search with no vector when query embedding fails."""
+        service = RagService()
+
+        with (
+            patch(
+                "src.services.rag_service.embed_query",
+                side_effect=RuntimeError("embedding unavailable"),
+            ),
+            patch.object(
+                service.repository,
+                "hybrid_search",
+                new_callable=AsyncMock,
+                return_value=[],
+            ) as hybrid_search,
+        ):
+            await service.search(org_id=23, query="terms only", limit=3)
+
+        hybrid_search.assert_awaited_once_with(
+            org_id=23,
+            query="terms only",
+            query_embedding=None,
+            limit=3,
+        )
+
+    async def test_blank_query_skips_embedding_and_repository(self) -> None:
+        """Avoid retrieval and embedding work for blank queries."""
+        service = RagService()
+
+        with (
+            patch("src.services.rag_service.embed_query") as embed,
+            patch.object(
+                service.repository, "hybrid_search", new_callable=AsyncMock
+            ) as hybrid_search,
+        ):
+            results = await service.search(org_id=23, query=" \t ")
+
+        self.assertEqual(results, [])
+        embed.assert_not_called()
+        hybrid_search.assert_not_awaited()
+
     async def test_indexes_docx_paragraphs_into_searchable_chunks(self) -> None:
         """Store merged DOCX text with IDs, counts, embeddings, and unknown pages."""
         service = RagService()

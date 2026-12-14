@@ -1,4 +1,7 @@
+from typing import Any
+
 from nicegui import ui
+from nicegui.observables import ObservableDict
 from nicemvvm.viewmodels.view_model import ViewModel
 from nicemvvm.views.view import View
 
@@ -43,8 +46,79 @@ class RagEvaluationCasePanel(View):
                 ):
                     ui.tooltip("Refresh")
 
-            with ui.column().classes("h-full flex-1"):
-                self.grid = RagEvaluationCaseGrid(vm)
+            with ui.column().classes("h-full flex-1 min-w-0"):
+                with ui.row().classes("w-full items-center"):
+                    with (
+                        ui.button(
+                            "Run direct RAG",
+                            icon="play_arrow",
+                            on_click=self._run_selected_case,
+                        )
+                        .bind_enabled(vm, "run_enabled")
+                        .props("color=primary")
+                    ):
+                        ui.tooltip(
+                            "Run retrieval, answer generation, and RAGAs scoring"
+                        )
+                    ui.label(
+                        "Direct-RAG evaluation; not a ChatAgent or web-search "
+                        "evaluation."
+                    )
+                    ui.label("").bind_text(vm, "run_progress")
+                    ui.label("").bind_text(vm, "run_error").classes("text-negative")
+                    options = vm.get("execution_options")
+                    self.history_select = ui.select(
+                        options=options,
+                        value=vm.get("selected_execution_id", 0),
+                        label="Execution history",
+                        on_change=self._on_execution_changed,
+                    ).classes("min-w-56")
+                    self.history_select.bind_value(vm, "selected_execution_id")
+                    if isinstance(options, ObservableDict):
+                        options.on_change(self._update_history_options)
+
+                with ui.row().classes("w-full h-1/2 min-h-0"):
+                    self.grid = RagEvaluationCaseGrid(vm)
+                ui.textarea(label="Execution details", value="").classes(
+                    "w-full flex-1"
+                ).props("readonly autogrow rows=8").bind_value(vm, "result_details")
+
+    async def _run_selected_case(self) -> None:
+        """Start one awaited evaluation through the case-list view model."""
+        try:
+            await self.vm.call("run")
+        except Exception as error:
+            ui.notify(
+                "The direct-RAG evaluation could not be started "
+                f"({type(error).__name__}).",
+                type="negative",
+            )
+
+    async def _on_execution_changed(self, event: Any) -> None:
+        """Load the execution and metrics selected in the history control.
+
+        Args:
+            event: Select event containing the chosen execution ID.
+        """
+        try:
+            execution_id = int(event.value or 0)
+        except TypeError, ValueError, OverflowError:
+            return
+        await self.vm.call(
+            "execution_selected",
+            rag_eval_execution_id=execution_id,
+        )
+
+    async def _update_history_options(self, event: Any) -> None:
+        """Refresh history choices when the observable options map changes.
+
+        Args:
+            event: Observable dictionary change event.
+        """
+        self.history_select.set_options(
+            event.sender,
+            value=self.vm.get("selected_execution_id", 0),
+        )
 
     def _organization_id(self) -> int:
         """Return the current positive organization ID, or zero if invalid.
