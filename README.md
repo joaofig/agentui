@@ -60,13 +60,15 @@ Use a model name and endpoint supported by your provider. `OPENAI_API_KEY` and t
 
 The application opens a Psycopg connection pool at startup and closes it at shutdown; no PostgreSQL deployment change is required. The async pool defaults to a minimum of `1` and maximum of `10` connections, with a `30`-second checkout timeout. Override these values with `POSTGRES_POOL_MIN_SIZE`, `POSTGRES_POOL_MAX_SIZE`, and `POSTGRES_POOL_TIMEOUT`. These limits apply per application process, so size them against the PostgreSQL connection limit and the number of app workers. Repository operations use a connection only for the duration of a transaction. The SQL console can change session settings, so connections are reset before reuse.
 
-Initialize a new development database from the schema file:
+Initialize a new development database from the ordered schema files:
 
 ```sh
-docker exec -i agentui-postgres psql -U agentui -d agentui < db/postgres/create_table.sql
+for file in db/postgres/[0-9][0-9]_*.sql; do
+  docker exec -i agentui-postgres psql -v ON_ERROR_STOP=1 -U agentui -d agentui < "$file" || exit
+done
 ```
 
-**Warning:** `db/postgres/create_table.sql` drops and recreates application tables (with `CASCADE`) and seeds development data. Use it only with a fresh/disposable database or after backing up data. It enables pgvector and creates a 1536-dimensional embedding column; keep `AGENT_EMBED_DIM=1536` unless you also change the database schema and use a model that returns the matching dimension. The seed includes the `admin` account with password `ai-agent`; this is for local development only and must not be used in a shared or production environment.
+**Warning:** the SQL files in `db/postgres` drop and recreate application tables (with `CASCADE`) and seed development data. Use them only with a fresh/disposable database or after backing up data. They enable pgvector and create a 1536-dimensional embedding column; keep `AGENT_EMBED_DIM=1536` unless you also change the database schema and use a model that returns the matching dimension. The seed includes the `admin` account with password `ai-agent`; this is for local development only and must not be used in a shared or production environment.
 
 ### Run the application
 
@@ -105,6 +107,6 @@ The project separates the NiceGUI interface and its state coordination from appl
 - **Persistence — `src/repositories/postgres/`:** Psycopg clients and table-specific repositories read and write users, chat threads, skills, documents, document chunks, evaluation cases, executions, and metrics. Database connection settings are centralized in `src/repositories/postgres/client.py`.
 - **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with a chat model and tools for Mojeek web search, current time, limited Python execution, skills, and knowledge-base lookup. `RagService` extracts PDF text, groups it into chunks, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals. Other services handle PDF/text processing, user context, and document thumbnails.
 - **HTTP document endpoints — `src/routes/document_thumbnail.py`:** Exposes organization-scoped routes to download stored documents and render thumbnails. Office-document thumbnail rendering depends on a LibreOffice runtime; the project Dockerfile installs LibreOffice for its container image.
-- **Database definition — `db/postgres/create_table.sql`:** Defines organizations, users, chat threads, skills, documents, chunks, evaluation cases, executions, metrics, and their indexes, including the pgvector and full-text search support used by retrieval.
+- **Database definition — `db/postgres/`:** Numbered SQL files define organizations, users, chat threads, skills, documents, chunks, evaluation cases, executions, metrics, and their indexes, including the pgvector and full-text search support used by retrieval.
 
 A typical chat request moves from the NiceGUI view through its view model to `ChatAgent`; the agent invokes tools as needed, with repositories and services accessing PostgreSQL and external APIs. Document ingestion follows the document UI and view model into `RagService`, which stores the source document and its searchable chunks for later retrieval by chat.
