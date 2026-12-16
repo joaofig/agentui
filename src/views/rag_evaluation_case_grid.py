@@ -37,7 +37,7 @@ class RagEvaluationCaseGrid(View):
             {
                 "headerName": "Edit",
                 "field": "rag_eval_case_id",
-                "width": 40,
+                "width": 50,
                 ":cellRenderer": """
                 (params) => {
                     const btn = document.createElement('button');

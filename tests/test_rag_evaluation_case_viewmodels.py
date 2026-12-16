@@ -1,11 +1,8 @@
-import asyncio
 import unittest
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 from src.dtos.rag_evaluation_case import RagEvaluationCaseDTO
-from src.dtos.rag_evaluation_execution import RagEvaluationExecutionDTO
-from src.dtos.rag_evaluation_metric import RagEvaluationMetricDTO
 from src.viewmodels.rag_evaluation_case import RagEvaluationCaseViewModel
 from src.viewmodels.rag_evaluation_case_list import RagEvaluationCaseListViewModel
 
@@ -273,9 +270,6 @@ class RagEvaluationCaseListViewModelTests(unittest.IsolatedAsyncioTestCase):
         """
         cases = MagicMock()
         repository = AsyncMock()
-        execution_repository = AsyncMock()
-        metric_repository = AsyncMock()
-        evaluation_service = AsyncMock()
         with (
             patch(
                 "src.viewmodels.rag_evaluation_case_list.GridList", return_value=cases
@@ -284,181 +278,10 @@ class RagEvaluationCaseListViewModelTests(unittest.IsolatedAsyncioTestCase):
                 "src.viewmodels.rag_evaluation_case_list.RagEvaluationCaseRepository",
                 return_value=repository,
             ),
-            patch(
-                "src.viewmodels.rag_evaluation_case_list.RagEvaluationExecutionRepository",
-                return_value=execution_repository,
-            ),
-            patch(
-                "src.viewmodels.rag_evaluation_case_list.RagEvaluationMetricRepository",
-                return_value=metric_repository,
-            ),
-            patch(
-                "src.viewmodels.rag_evaluation_case_list.RagEvaluationService",
-                return_value=evaluation_service,
-            ),
             patch.object(RagEvaluationCaseListViewModel, "subscribe"),
         ):
             view_model = RagEvaluationCaseListViewModel()
         return view_model, cases, repository
-
-    def make_execution(
-        self,
-        execution_id: int,
-        *,
-        status: str = "completed",
-        response: str | None = "An answer.",
-        error_message: str | None = None,
-    ) -> RagEvaluationExecutionDTO:
-        """Create a representative execution snapshot for list tests."""
-        return RagEvaluationExecutionDTO(
-            rag_eval_execution_id=execution_id,
-            rag_eval_case_id=12,
-            user_input="What is the answer?",
-            response=response,
-            retrieved_contexts=["A retrieved passage."],
-            status=status,
-            error_message=error_message,
-        )
-
-    async def test_case_selection_loads_latest_scoped_execution_and_metrics(
-        self,
-    ) -> None:
-        """Select the newest execution and load its metrics within the case scope."""
-        view_model, _, _ = self.make_view_model()
-        older = self.make_execution(20, status="running", response=None)
-        latest = self.make_execution(21)
-        view_model.execution_repository.list.return_value = [latest, older]
-        view_model.execution_repository.load.return_value = latest
-        metric = RagEvaluationMetricDTO(
-            rag_eval_execution_id=21,
-            metric_name="faithfulness",
-            status="skipped",
-            error_message="Skipped because retrieved contexts are unavailable.",
-        )
-        view_model.metric_repository.list.return_value = [metric]
-
-        with patch(
-            "src.viewmodels.rag_evaluation_case_list.get_org_id", return_value=3
-        ):
-            await view_model._on_call("case_selected", rag_eval_case_id="12", org_id=3)
-
-        view_model.execution_repository.list.assert_awaited_once_with(
-            rag_eval_case_id=12, org_id=3
-        )
-        view_model.execution_repository.load.assert_awaited_once_with(
-            rag_eval_execution_id=21,
-            rag_eval_case_id=12,
-            org_id=3,
-        )
-        view_model.metric_repository.list.assert_awaited_once_with(
-            rag_eval_execution_id=21,
-            rag_eval_case_id=12,
-            org_id=3,
-        )
-        self.assertEqual(view_model.selected_execution_id, 21)
-        self.assertEqual(view_model.selected_execution, latest)
-        self.assertEqual(view_model.selected_metrics, [metric])
-        self.assertEqual(view_model.execution_options[21], "21 · Completed")
-        self.assertIn("Direct RAG", view_model.result_details)
-        self.assertIn("Skipped because retrieved contexts", view_model.result_details)
-
-    async def test_run_disables_duplicates_and_refreshes_execution_history(
-        self,
-    ) -> None:
-        """Disable a second run while busy and select the completed execution."""
-        view_model, _, _ = self.make_view_model()
-        view_model.selected_id = 12
-        view_model.org_id = 3
-        view_model.run_enabled = True
-        result = self.make_execution(31)
-        started = asyncio.Event()
-        resume = asyncio.Event()
-
-        async def run_evaluation(
-            case_id: int, org_id: int
-        ) -> RagEvaluationExecutionDTO:
-            started.set()
-            await resume.wait()
-            return result
-
-        view_model.evaluation_service.run.side_effect = run_evaluation
-        view_model.execution_repository.list.return_value = [result]
-        view_model.execution_repository.load.return_value = result
-        view_model.metric_repository.list.return_value = []
-        with patch(
-            "src.viewmodels.rag_evaluation_case_list.get_org_id", return_value=3
-        ):
-            task = asyncio.create_task(view_model._on_call("run"))
-            await started.wait()
-            self.assertTrue(view_model.run_busy)
-            self.assertFalse(view_model.run_enabled)
-            await view_model._on_call("run")
-            view_model.evaluation_service.run.assert_awaited_once_with(
-                case_id=12, org_id=3
-            )
-            resume.set()
-            await task
-
-        self.assertFalse(view_model.run_busy)
-        self.assertTrue(view_model.run_enabled)
-        self.assertEqual(view_model.selected_execution_id, 31)
-        self.assertEqual(view_model.run_progress, "Direct-RAG evaluation completed.")
-        self.assertIn("An answer.", view_model.result_details)
-
-    async def test_failed_run_exposes_metric_reasons_without_placeholder_scores(
-        self,
-    ) -> None:
-        """Show failed and skipped metric explanations, never a fake zero score."""
-        view_model, _, _ = self.make_view_model()
-        view_model.selected_id = 12
-        view_model.org_id = 3
-        result = self.make_execution(
-            32,
-            status="failed",
-            error_message="RAGAs metrics failed: faithfulness: judge error",
-        )
-        view_model.evaluation_service.run.return_value = result
-        view_model.execution_repository.list.return_value = [result]
-        view_model.execution_repository.load.return_value = result
-        view_model.metric_repository.list.return_value = [
-            RagEvaluationMetricDTO(
-                rag_eval_execution_id=32,
-                metric_name="faithfulness",
-                status="failed",
-                error_message="judge error",
-            ),
-            RagEvaluationMetricDTO(
-                rag_eval_execution_id=32,
-                metric_name="context_recall",
-                status="skipped",
-                error_message="Skipped because reference answer is unavailable.",
-            ),
-        ]
-
-        with patch(
-            "src.viewmodels.rag_evaluation_case_list.get_org_id", return_value=3
-        ):
-            await view_model._on_call("run")
-
-        self.assertIn("judge error", view_model.run_error)
-        self.assertIn("faithfulness: failed", view_model.result_details)
-        self.assertIn("context_recall: skipped", view_model.result_details)
-        self.assertIn("reference answer is unavailable", view_model.result_details)
-        self.assertNotIn("score: 0", view_model.result_details)
-
-    async def test_run_rejects_case_from_a_different_current_organization(self) -> None:
-        """Avoid starting a run if the selected case is outside app context."""
-        view_model, _, _ = self.make_view_model()
-        view_model.selected_id = 12
-        view_model.org_id = 3
-
-        with patch(
-            "src.viewmodels.rag_evaluation_case_list.get_org_id", return_value=4
-        ):
-            await view_model._on_call("run")
-
-        view_model.evaluation_service.run.assert_not_awaited()
-        self.assertIn("current organization", view_model.run_error)
 
     async def test_initialization_creates_grid_repository_and_subscription(
         self,
@@ -466,9 +289,6 @@ class RagEvaluationCaseListViewModelTests(unittest.IsolatedAsyncioTestCase):
         """Initialize case-list state and subscribe to reload notifications."""
         cases = MagicMock()
         repository = AsyncMock()
-        execution_repository = AsyncMock()
-        metric_repository = AsyncMock()
-        evaluation_service = AsyncMock()
 
         with (
             patch(
@@ -478,27 +298,12 @@ class RagEvaluationCaseListViewModelTests(unittest.IsolatedAsyncioTestCase):
                 "src.viewmodels.rag_evaluation_case_list.RagEvaluationCaseRepository",
                 return_value=repository,
             ),
-            patch(
-                "src.viewmodels.rag_evaluation_case_list.RagEvaluationExecutionRepository",
-                return_value=execution_repository,
-            ),
-            patch(
-                "src.viewmodels.rag_evaluation_case_list.RagEvaluationMetricRepository",
-                return_value=metric_repository,
-            ),
-            patch(
-                "src.viewmodels.rag_evaluation_case_list.RagEvaluationService",
-                return_value=evaluation_service,
-            ),
             patch.object(RagEvaluationCaseListViewModel, "subscribe") as subscribe,
         ):
             view_model = RagEvaluationCaseListViewModel()
 
         self.assertIs(view_model.cases, cases)
         self.assertIs(view_model.repository, repository)
-        self.assertIs(view_model.execution_repository, execution_repository)
-        self.assertIs(view_model.metric_repository, metric_repository)
-        self.assertIs(view_model.evaluation_service, evaluation_service)
         self.assertEqual(view_model.selected_id, 0)
         self.assertFalse(view_model.delete_enabled)
         subscribe.assert_called_once_with(
@@ -571,19 +376,13 @@ class RagEvaluationCaseListViewModelTests(unittest.IsolatedAsyncioTestCase):
         view_model.selected_id = 7
         view_model.delete_enabled = True
 
-        with patch(
-            "src.viewmodels.rag_evaluation_case_list.get_org_id", return_value=4
-        ):
-            await view_model._on_call("case_selected", rag_eval_case_id="12", org_id=4)
+        await view_model._on_call("case_selected", rag_eval_case_id="12", org_id=4)
 
         self.assertEqual(view_model.org_id, 4)
         self.assertEqual(view_model.selected_id, 12)
         self.assertTrue(view_model.delete_enabled)
 
-        with patch(
-            "src.viewmodels.rag_evaluation_case_list.get_org_id", return_value=4
-        ):
-            await view_model._on_call("case_selected", rag_eval_case_id="0")
+        await view_model._on_call("case_selected", rag_eval_case_id="0")
         self.assertEqual(view_model.selected_id, 0)
         self.assertFalse(view_model.delete_enabled)
 

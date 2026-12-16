@@ -232,49 +232,6 @@ class RagEvaluationCasePanelTests(unittest.IsolatedAsyncioTestCase):
         panel.vm = vm
         return panel, vm
 
-    async def test_run_action_dispatches_to_selected_case_view_model(self) -> None:
-        """Dispatch the panel run button as an awaited view-model action."""
-        panel, vm = self.create_panel()
-
-        await panel._run_selected_case()
-
-        vm.call.assert_awaited_once_with("run")
-
-    async def test_execution_selection_loads_scoped_history(self) -> None:
-        """Pass a selected execution ID through to the view model."""
-        panel, vm = self.create_panel()
-
-        await panel._on_execution_changed(SimpleNamespace(value="31"))
-
-        vm.call.assert_awaited_once_with(
-            "execution_selected",
-            rag_eval_execution_id=31,
-        )
-
-    async def test_execution_selection_ignores_invalid_values(self) -> None:
-        """Ignore malformed history option values without calling the model."""
-        panel, vm = self.create_panel()
-
-        await panel._on_execution_changed(SimpleNamespace(value="invalid"))
-
-        vm.call.assert_not_awaited()
-
-    async def test_history_options_keep_the_selected_execution(self) -> None:
-        """Update select options while retaining the current execution value."""
-        panel, vm = self.create_panel()
-        panel.history_select = Mock()
-        vm.get.side_effect = lambda name, default=None: {
-            "selected_execution_id": 31
-        }.get(name, default)
-        options = {31: "31 · Completed"}
-
-        await panel._update_history_options(SimpleNamespace(sender=options))
-
-        panel.history_select.set_options.assert_called_once_with(
-            options,
-            value=31,
-        )
-
     async def test_add_saves_in_the_current_organization_and_reloads(self) -> None:
         """Create a case for the active organization and refresh its rows."""
         panel, vm = self.create_panel(selected_id=0)
