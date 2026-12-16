@@ -116,6 +116,50 @@ def _odp_bytes(slide_texts: tuple[str | None, ...]) -> bytes:
 
 
 class RagServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_search_awaits_query_embedding_before_hybrid_search(self) -> None:
+        """Use async query embeddings and forward the organization-scoped search."""
+        service = RagService()
+        embeddings = AsyncMock(return_value=[[0.25, 0.75]])
+        hybrid_search = AsyncMock(return_value=[])
+
+        with (
+            patch("src.services.rag_service.embed_texts_async", embeddings),
+            patch.object(service.repository, "hybrid_search", hybrid_search),
+        ):
+            results = await service.search(17, "  find the policy  ", limit=3)
+
+        self.assertEqual(results, [])
+        embeddings.assert_awaited_once_with(["find the policy"])
+        hybrid_search.assert_awaited_once_with(
+            org_id=17,
+            query="find the policy",
+            query_embedding=[0.25, 0.75],
+            limit=3,
+        )
+
+    async def test_search_falls_back_to_keyword_search_when_embedding_fails(
+        self,
+    ) -> None:
+        """Keep hybrid retrieval available when async query embedding fails."""
+        service = RagService()
+        embeddings = AsyncMock(side_effect=RuntimeError("embedding unavailable"))
+        hybrid_search = AsyncMock(return_value=[])
+
+        with (
+            patch("src.services.rag_service.embed_texts_async", embeddings),
+            patch.object(service.repository, "hybrid_search", hybrid_search),
+        ):
+            results = await service.search(17, "policy", limit=3)
+
+        self.assertEqual(results, [])
+        embeddings.assert_awaited_once_with(["policy"])
+        hybrid_search.assert_awaited_once_with(
+            org_id=17,
+            query="policy",
+            query_embedding=None,
+            limit=3,
+        )
+
     async def test_indexes_docx_paragraphs_into_searchable_chunks(self) -> None:
         """Store merged DOCX text with IDs, counts, embeddings, and unknown pages."""
         service = RagService()
