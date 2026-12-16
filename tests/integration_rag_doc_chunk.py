@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 import unittest
 from pathlib import Path
-from typing import LiteralString, cast
 from uuid import uuid4
 
 import psycopg
@@ -55,15 +54,12 @@ class RagDocChunkIntegrationTests(unittest.TestCase):
         )
 
         schema_path = (
-            Path(__file__).resolve().parents[1] / "db" / "postgres" / "create_table.sql"
+            Path(__file__).resolve().parents[1]
+            / "db"
+            / "postgres"
+            / "04_rag_doc_chunk.sql"
         )
-        schema_sql = schema_path.read_text(encoding="utf-8")
-        chunk_sql = cast(
-            LiteralString,
-            schema_sql.split("-- Table: rag_doc_chunk", maxsplit=1)[1].split(
-                "CREATE TABLE IF NOT EXISTS chat_thread", maxsplit=1
-            )[0],
-        )
+        chunk_sql = schema_path.read_text(encoding="utf-8")
         cls.admin_connection.execute(sql.SQL(chunk_sql))
 
     @classmethod
