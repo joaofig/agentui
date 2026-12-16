@@ -10,7 +10,7 @@ from src.dtos.search_hit import SearchHit
 from src.repositories.postgres.rag_doc_chunk import RagDocumentChunkRepository
 from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.services.docx import extract_docx_paragraphs
-from src.services.embeddings import embed_query, embed_texts_async
+from src.services.embeddings import embed_texts_async
 from src.services.epub import extract_epub_sections
 from src.services.opendocument import extract_odp_slides, extract_odt_paragraphs
 from src.services.pdf import extract_paragraphs
@@ -264,7 +264,8 @@ class RagService:
         query_embedding: list[float] | None = None
 
         try:
-            query_embedding = embed_query(cleaned_query)
+            embeddings = await embed_texts_async([cleaned_query])
+            query_embedding = embeddings[0] if embeddings else None
         except Exception as exc:  # noqa: BLE001 - degrade gracefully to keyword search
             logger.warning(
                 f"Failed to generate embedding for query '{cleaned_query}': {exc}. "

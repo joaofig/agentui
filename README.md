@@ -88,6 +88,15 @@ Open **Evaluation Cases** from the navigation menu (or visit <http://localhost:8
 
 The current UI manages evaluation-case definitions only; it does not start evaluations or display execution results and metrics.
 
+Run all cases for an organization independently of the web application with:
+
+```sh
+uv run evaluate_rag.py
+uv run evaluate_rag.py --org-id 2
+```
+
+The organization defaults to `1`. The script reads the same PostgreSQL, OpenAI-compatible endpoint, chat model, and embedding model settings described above. It creates a new execution for every case, records the retrieved passages and generated answer, and persists faithfulness, answer relevancy, context precision, and context recall metrics in the existing evaluation tables. Metrics that lack required passages or a reference answer are stored as skipped; failures are stored per metric and do not stop later cases. Logs are written to standard output and appended to `rag_evaluation.log` in the current working directory. The script exits with status `1` if a case, metric, or result persistence fails.
+
 Useful project commands:
 
 ```sh

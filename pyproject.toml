@@ -31,6 +31,7 @@ dependencies = [
     "python-pptx>=1.0.2",
     "ebooklib>=0.21",
     "mojeek-haystack@git+https://github.com/joaofig/mojeek-haystack.git",
+    "ragas>=0.4.4",
 ]
 
 [tool.ruff]
