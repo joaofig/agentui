@@ -82,13 +82,9 @@ Use **Export** in the chat view to download the current conversation as a DOCX o
 
 ### Manage RAG evaluation cases
 
-Open **Evaluation Cases** from the navigation menu (or visit <http://localhost:8080/evaluation-cases>) to create, edit, refresh, and delete evaluation cases. The list is scoped to the organization in the authenticated user context; the page does not provide an organization selector. Each case includes a title, description, user input, reference answer, and optional reference contexts. Title and user input are required. Deleting a case that has evaluation executions is prevented because those executions reference the case.
+Open **Evaluation Cases** from the navigation menu (or visit <http://localhost:8080/evaluation-cases>) to create, edit, refresh, and delete evaluation cases. The list is scoped to an organization and currently defaults to organization ID `1`; the page does not provide an organization selector. Each case includes a title, description, user input, reference answer, and optional reference contexts. Title and user input are required. Deleting a case that has evaluation executions is prevented because those executions reference the case.
 
-Select a case and choose **Run direct RAG** to retrieve up to five passages from that organization's knowledge base, generate an answer from those passages, and score the saved snapshot. These are direct-RAG results, not evaluations of `ChatAgent`, its web-search tool, or other agent behavior. Use **Execution history** to inspect prior runs, ordered evidence and source metadata, the answer, non-secret configuration, and each metric result.
-
-The evaluator scores faithfulness and response relevancy when their answer/context and question prerequisites are available. Context precision and context recall additionally require a nonblank reference answer; optional reference contexts are retained in the execution snapshot but are not substituted for that answer. Missing inputs are shown as skipped with a reason, and provider or metric errors are shown as failed rather than as a zero score.
-
-Evaluation generation and RAGAs judgments use the configured OpenAI-compatible provider (`OPENAI_API_KEY`, optional `OPENAI_API_URL`, `AGENT_CHAT_MODEL`, `AGENT_EMBED_MODEL`, and `AGENT_EMBED_DIM`). Questions, retrieved passages, generated answers, and reference answers may be sent to that provider; LLM judgments are probabilistic and can incur provider costs. Credentials are not stored in evaluation configuration. Runs execute in the awaited UI action—there are no batch jobs, queue, automatic retries, or automatic recovery. If the process stops mid-run, its history may show `running` until manually inspected.
+The current UI manages evaluation-case definitions only; it does not start evaluations or display execution results and metrics.
 
 Useful project commands:
 
