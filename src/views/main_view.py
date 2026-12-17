@@ -4,6 +4,7 @@ from nicemvvm.tools.user import add_inactivity_timeout, logout
 
 from src.viewmodels.rag_document_list import RagDocumentListViewModel
 from src.viewmodels.rag_evaluation_case_list import RagEvaluationCaseListViewModel
+from src.viewmodels.skill_file_list import SkillFileListViewModel
 from src.viewmodels.skill_list import SkillListViewModel
 from src.views.admin.admin_panel import AdminPanel
 from src.views.chat_panel import ChatPanel
@@ -66,7 +67,8 @@ def docs_view():
 def skills_view():
     with common_header("Skills"):
         skill_list_vm = SkillListViewModel()
-        SkillPanel(skill_list_vm)
+        skill_file_list_vm = SkillFileListViewModel()
+        SkillPanel(skill_list_vm, skill_file_list_vm)
         ManagedTasks().create(skill_list_vm.call("load"))
 
 

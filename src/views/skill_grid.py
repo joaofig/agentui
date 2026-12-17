@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from nicegui import ui
@@ -13,13 +14,19 @@ from src.views.dialogs.skill_dialog import SkillDialog
 class SkillGrid(View):
     """Display organization skills and open selected skills for editing."""
 
-    def __init__(self, vm: SkillListViewModel) -> None:
+    def __init__(
+        self,
+        vm: SkillListViewModel,
+        on_selection_changed: Callable[[int, int], Awaitable[None]] | None = None,
+    ) -> None:
         """Build a selectable grid for the supplied skill list.
 
         Args:
             vm: List view model providing skill rows and selection state.
+            on_selection_changed: Optional async callback for selected-skill changes.
         """
         super().__init__(vm)
+        self.on_selection_changed = on_selection_changed
 
         self.skills = self.vm.get("skills")
         if isinstance(self.skills, ObservableList):
@@ -146,14 +153,20 @@ class SkillGrid(View):
         """
         row = await self.grid.get_selected_row()
         if row:
+            skill_id = int(row["skill_id"])
+            org_id = int(row["org_id"])
             await self.vm.call(
                 "skill_selected",
-                skill_id=row["skill_id"],
-                org_id=row["org_id"],
+                skill_id=skill_id,
+                org_id=org_id,
             )
         else:
+            skill_id = 0
+            org_id = int(self.vm.get("org_id", 1))
             await self.vm.call(
                 "skill_selected",
-                skill_id=0,
-                org_id=self.vm.get("org_id", 1),
+                skill_id=skill_id,
+                org_id=org_id,
             )
+        if self.on_selection_changed is not None:
+            await self.on_selection_changed(int(skill_id), int(org_id))
