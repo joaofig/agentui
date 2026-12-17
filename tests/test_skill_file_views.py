@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, Mock, call, patch
 
 from nicemvvm.viewmodels.view_model import ViewModel
 
+from src.dtos.skill_file import SkillFileDTO
+from src.viewmodels.skill_file_list import SkillFileListViewModel
 from src.views.dialogs.skill_file_dialog import SkillFileDialog
 from src.views.skill_file_grid import SkillFileGrid
 from src.views.skill_file_panel import SkillFilePanel
@@ -21,6 +23,64 @@ class SkillFileViewContractTests(unittest.TestCase):
                 self.assertIs(
                     signature(view.__init__).parameters["vm"].annotation, ViewModel
                 )
+
+
+class SkillPanelLayoutTests(unittest.TestCase):
+    def test_skill_grid_and_files_use_top_and_bottom_splitter_panes(self) -> None:
+        """Place the skills grid above the selected skill's file panel."""
+        current_pane = [None]
+        placements: dict[str, str | None] = {}
+
+        def make_context(*_args: object, **_kwargs: object) -> Mock:
+            context = Mock()
+            context.classes.return_value = context
+            context.props.return_value = context
+            context.bind_enabled.return_value = context
+            context.__enter__ = Mock(return_value=context)
+            context.__exit__ = Mock(return_value=False)
+            return context
+
+        before_pane = make_context()
+        before_pane.__enter__.side_effect = lambda: (
+            current_pane.__setitem__(0, "top") or before_pane
+        )
+        before_pane.__exit__.side_effect = lambda *_: current_pane.__setitem__(0, None)
+        after_pane = make_context()
+        after_pane.__enter__.side_effect = lambda: (
+            current_pane.__setitem__(0, "bottom") or after_pane
+        )
+        after_pane.__exit__.side_effect = lambda *_: current_pane.__setitem__(0, None)
+
+        splitter = make_context()
+        splitter.before = before_pane
+        splitter.after = after_pane
+        splitter.__enter__.return_value = splitter
+
+        def make_grid(*_args: object) -> Mock:
+            placements["grid"] = current_pane[0]
+            return Mock()
+
+        def make_file_panel(*_args: object) -> Mock:
+            placements["file_panel"] = current_pane[0]
+            return Mock()
+
+        with (
+            patch("src.views.skill_panel.ui.row", side_effect=make_context),
+            patch("src.views.skill_panel.ui.column", side_effect=make_context),
+            patch("src.views.skill_panel.ui.button", side_effect=make_context),
+            patch("src.views.skill_panel.ui.tooltip"),
+            patch(
+                "src.views.skill_panel.ui.splitter", return_value=splitter
+            ) as splitter_factory,
+            patch("src.views.skill_panel.SkillGrid", side_effect=make_grid),
+            patch("src.views.skill_panel.SkillFilePanel", side_effect=make_file_panel),
+        ):
+            panel = SkillPanel(Mock(), Mock())
+
+        splitter_factory.assert_called_once_with(value=50, horizontal=True)
+        self.assertEqual(placements, {"grid": "top", "file_panel": "bottom"})
+        self.assertIsNotNone(panel.grid)
+        self.assertIsNotNone(panel.skill_file_panel)
 
 
 class SkillFileDialogTests(unittest.IsolatedAsyncioTestCase):
@@ -439,6 +499,74 @@ class SkillSelectionIntegrationTests(unittest.IsolatedAsyncioTestCase):
         await panel._on_skill_selected(42, 3)
 
         panel.skill_file_panel.set_skill.assert_awaited_once_with(42, 3)
+
+    async def test_selected_skill_changes_and_deselection_load_scoped_files(
+        self,
+    ) -> None:
+        """Load and clear file rows through the connected selection handlers."""
+        skill_file_vm = SkillFileListViewModel()
+        repository = Mock()
+
+        def files_for_skill(skill_id: int, org_id: int) -> list[SkillFileDTO]:
+            return [
+                SkillFileDTO(
+                    skill_file_id=skill_id,
+                    skill_id=skill_id,
+                    org_id=org_id,
+                    path=f"skills/{skill_id}.md",
+                    content=b"skill instructions",
+                    mime="text/markdown",
+                )
+            ]
+
+        repository.list = AsyncMock(side_effect=files_for_skill)
+        skill_file_vm.repository = repository
+
+        async def dispatch_file_action(action: str, **kwargs: object) -> None:
+            await skill_file_vm._on_call(action, **kwargs)
+
+        skill_file_vm.call = AsyncMock(side_effect=dispatch_file_action)
+        file_panel = SkillFilePanel.__new__(SkillFilePanel)
+        file_panel.vm = skill_file_vm
+        file_panel._requested_scope = (0, 3)
+        file_panel._scope_generation = 0
+        file_panel._load_lock = asyncio.Lock()
+
+        panel = SkillPanel.__new__(SkillPanel)
+        panel.skill_file_panel = file_panel
+
+        skill_vm = Mock()
+        skill_vm.get.side_effect = lambda name, default=None: {"org_id": 3}.get(
+            name, default
+        )
+        skill_vm.call = AsyncMock()
+        grid = SkillGrid.__new__(SkillGrid)
+        grid.vm = skill_vm
+        grid.on_selection_changed = panel._on_skill_selected
+        grid.grid = Mock()
+        grid.grid.get_selected_row = AsyncMock(
+            return_value={"skill_id": 42, "org_id": 3}
+        )
+
+        await grid._row_selection_changed(Mock())
+
+        self.assertEqual(skill_file_vm.skill_id, 42)
+        self.assertEqual([row["skill_id"] for row in skill_file_vm.skill_files], [42])
+
+        grid.grid.get_selected_row.return_value = {"skill_id": 43, "org_id": 3}
+        await grid._row_selection_changed(Mock())
+
+        self.assertEqual(skill_file_vm.skill_id, 43)
+        self.assertEqual([row["skill_id"] for row in skill_file_vm.skill_files], [43])
+
+        grid.grid.get_selected_row.return_value = None
+        await grid._row_selection_changed(Mock())
+
+        self.assertEqual(skill_file_vm.skill_id, 0)
+        self.assertEqual(list(skill_file_vm.skill_files), [])
+        repository.list.assert_has_awaits(
+            [call(skill_id=42, org_id=3), call(skill_id=43, org_id=3)]
+        )
 
 
 if __name__ == "__main__":
