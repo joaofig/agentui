@@ -84,7 +84,7 @@ async def embed_texts_async(
     texts: Sequence[str],
     model: str = DEFAULT_EMBED_MODEL,
     dimensions: int = DEFAULT_EMBED_DIM,
-    max_sequence_length: int = 2048,
+    max_sequence_length: int = 512,
 ) -> list[list[float | int]]:
     """Compute embeddings for a sequence of texts.
 
@@ -105,9 +105,11 @@ async def embed_texts_async(
     num_chunks = len(texts) // max_sequence_length + 1
     text_list = list(texts)
     responses = []
+    logger.info(f"Model: {model}, {dimensions}")
     for i in range(num_chunks):
         chunk = text_list[i * max_sequence_length : (i + 1) * max_sequence_length]
         try:
+            logger.info(f"Processing chunk {i + 1} of {num_chunks}")
             # First attempt with explicit dimensions
             response = await client.embeddings.create(
                 input=chunk,
