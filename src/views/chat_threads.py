@@ -30,7 +30,8 @@ class ChatThreadsView(View):
                 self.threads.on_change(self._update_list)
 
     def _update_list(self):
-        self.chat_list.clear()
+        if self.chat_list.descendants(include_self=False):
+            self.chat_list.clear()
 
         with self.chat_list:
             for thread in self.threads:
