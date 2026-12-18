@@ -16,7 +16,7 @@ podman-run:
 		-e POSTGRES_PASSWORD=ai-agent \
 		-p 5434:5432 \
 		-v $(HOME)/data/postgres:/var/lib/postgresql/data \
-		-d pgvector/pgvector:pg17-trixie
+		-d docker.io/pgvector/pgvector:pg17-trixie
 
 docker-run:
 	docker run \
