@@ -15,6 +15,7 @@ from haystack_integrations.components.websearch.mojeek import create_mojeek_sear
 from nicemvvm.tools.messenger import Messenger
 from nicemvvm.tools.user import get_user_name
 
+from src.services.docx import save_docx
 from src.dtos.chat_thread import ChatThreadDTO
 from src.services.rag_service import RagService
 from src.services.user import get_org_id, get_user_id
@@ -129,6 +130,7 @@ class ChatAgent:
                 search_knowledge_base,
                 list_knowledge_base_documents,
                 get_document_details,
+                save_docx,
                 self.skills_toolset,
             ],
             # max_agent_steps=10,

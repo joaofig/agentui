@@ -13,7 +13,7 @@ from src.services.docx import extract_docx_paragraphs
 from src.services.embeddings import embed_texts_async
 from src.services.epub import extract_epub_sections
 from src.services.opendocument import extract_odp_slides, extract_odt_paragraphs
-from src.services.pdf import extract_paragraphs
+from src.services.pdf import extract_pdf_paragraphs
 from src.services.pptx import extract_pptx_slides
 from src.services.text import count_words
 
@@ -93,7 +93,7 @@ class RagService:
             raise ValueError("PDF document content is missing.")
 
         doc: pymupdf.PdfDocument = pymupdf.open(stream=document.content, filetype="pdf")
-        paragraphs = extract_paragraphs(doc)
+        paragraphs = extract_pdf_paragraphs(doc)
         await self._index_paragraphs(document, paragraphs, "PDF")
 
     async def _index_docx(self, document: RagDocumentDTO) -> None:

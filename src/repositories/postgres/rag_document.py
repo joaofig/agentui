@@ -63,6 +63,29 @@ class RagDocumentRepository(PostgresRepositoryAsync):
             )
         return None
 
+    async def load_title(self, title: str) -> RagDocumentDTO | None:
+        """Load a document by its primary key.
+
+        Args:
+            title: Document title name.
+
+        Returns:
+            The matching document DTO, or None when no row exists.
+        """
+        sql: LiteralString = """
+        SELECT      rag_doc_id, org_id, title, description, file_name, content_type,
+                    content, page_count, chunk_count, language, created_on, created_by,
+                    updated_on, updated_by
+        FROM        public.rag_document
+        WHERE       title = %s
+        """
+        result = await self.execute_query(sql, (title,))
+        if result:
+            return RagDocumentDTO.from_dict(
+                cast(dict[str, Any], cast(object, result[0]))
+            )
+        return None
+
     async def load_content(self, rag_doc_id: int, org_id: int) -> bytes | None:
         """Load only the binary content for a document, on demand.
 

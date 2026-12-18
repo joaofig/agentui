@@ -25,5 +25,4 @@ CREATE TABLE IF NOT EXISTS rag_document
 );
 
 
-
-
+CREATE INDEX IF NOT EXISTS rag_doc_title_idx ON rag_document(title ASC);
