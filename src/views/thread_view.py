@@ -34,7 +34,8 @@ class ChatThreadView(View):
 
     def _update_thread_list(self, e: ObservableChangeEventArguments) -> None:
         # sender = e.sender
-        self.thread.clear()
+        if self.thread.descendants(include_self=False):
+            self.thread.clear()
 
         with self.thread:
             for message in self.thread_list:

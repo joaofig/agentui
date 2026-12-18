@@ -1,15 +1,11 @@
 import re
-from json import tool
 from pathlib import Path
-from typing import Annotated
 
 import pymupdf as fitz  # PyMuPDF
 from beartype import beartype
 from haystack import Document, component
-from haystack.tools import tool
 from pymupdf import pymupdf
 
-from repositories.postgres.rag_document import RagDocumentRepository
 from src.services.text import clean_block
 
 

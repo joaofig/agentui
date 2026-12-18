@@ -1,14 +1,15 @@
 import io
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pymupdf
 from docx import Document
 from haystack.tools.errors import ToolInvocationError
 
 from src.dtos.rag_document import RagDocumentDTO
-from src.tools.chat_tools import read_document
+from src.tools.chat_tools import fetch_url, read_document
 
 
 def _pdf_bytes() -> bytes:
@@ -177,6 +178,125 @@ class ReadDocumentTests(unittest.IsolatedAsyncioTestCase):
             self.assertRaisesRegex(ToolInvocationError, "content error"),
         ):
             await read_document.invoke_async(title=document.title)
+
+
+class FetchUrlTests(unittest.IsolatedAsyncioTestCase):
+    def test_exposes_url_parameter_in_tool_schema(self) -> None:
+        """Describe the URL expected by the page-fetching tool."""
+        self.assertEqual(fetch_url.name, "fetch_url")
+        self.assertEqual(
+            fetch_url.parameters,
+            {
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "description": "The HTTP or HTTPS URL of the page to fetch.",
+                    }
+                },
+                "required": ["url"],
+                "type": "object",
+            },
+        )
+
+    async def test_returns_page_text_without_markup_or_styles(self) -> None:
+        """Extract visible text, decode entities, and omit CSS and scripts."""
+        html = """
+        <html>
+          <head><title>Hidden title</title><style>body { color: red; }</style></head>
+          <body><main><h1>Research &amp; results</h1>
+            <p>Hello <strong>careful</strong> readers.</p>
+            <div style="color: blue">Visible text</div>
+            <script>ignoreThisScript()</script>
+          </main></body>
+        </html>
+        """
+        async_client = httpx.AsyncClient
+        transport = httpx.MockTransport(
+            lambda request: httpx.Response(200, text=html, request=request)
+        )
+
+        with patch(
+            "src.tools.chat_tools.httpx.AsyncClient",
+            side_effect=lambda **kwargs: async_client(transport=transport, **kwargs),
+        ) as client_factory:
+            text = await fetch_url.invoke_async(url="https://example.com/article")
+
+        self.assertEqual(
+            text,
+            "Research & results\nHello careful readers.\nVisible text",
+        )
+        client_factory.assert_called_once_with(follow_redirects=True, timeout=15.0)
+
+    async def test_follows_redirects(self) -> None:
+        """Follow a page redirect before extracting its text."""
+        requested_urls: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requested_urls.append(str(request.url))
+            if request.url.path == "/old":
+                return httpx.Response(
+                    302,
+                    headers={"Location": "/new"},
+                    request=request,
+                )
+            return httpx.Response(200, text="<p>New page</p>", request=request)
+
+        async_client = httpx.AsyncClient
+        transport = httpx.MockTransport(handler)
+        with patch(
+            "src.tools.chat_tools.httpx.AsyncClient",
+            side_effect=lambda **kwargs: async_client(transport=transport, **kwargs),
+        ):
+            text = await fetch_url.invoke_async(url="https://example.com/old")
+
+        self.assertEqual(
+            requested_urls,
+            [
+                "https://example.com/old",
+                "https://example.com/new",
+            ],
+        )
+        self.assertEqual(text, "New page")
+
+    async def test_propagates_http_errors(self) -> None:
+        """Report unsuccessful HTTP responses rather than hiding them."""
+        async_client = httpx.AsyncClient
+        transport = httpx.MockTransport(
+            lambda request: httpx.Response(404, request=request)
+        )
+
+        with (
+            patch(
+                "src.tools.chat_tools.httpx.AsyncClient",
+                side_effect=lambda **kwargs: async_client(
+                    transport=transport, **kwargs
+                ),
+            ),
+            self.assertRaisesRegex(ToolInvocationError, "404"),
+        ):
+            await fetch_url.invoke_async(url="https://example.com/missing")
+
+
+class FetchUrlRegistrationTests(unittest.TestCase):
+    def test_chat_agent_registers_fetch_url_tool(self) -> None:
+        """Make the page-fetching tool available to the chat agent."""
+        from src.services.chat_agent import ChatAgent
+
+        with (
+            patch("src.services.chat_agent.Messenger"),
+            patch("src.services.chat_agent.get_org_id", return_value=7),
+            patch("src.services.chat_agent.get_user_id", return_value=11),
+            patch("src.services.chat_agent.RagService"),
+            patch("src.services.chat_agent.SkillToolset"),
+            patch("src.services.chat_agent.create_mojeek_search_tool"),
+            patch("src.services.chat_agent.OpenAIChatGenerator"),
+            patch("src.services.chat_agent.Secret.from_env_var"),
+            patch("src.services.chat_agent.PythonTool"),
+            patch("src.services.chat_agent.Agent") as agent_class,
+        ):
+            ChatAgent(skill_store=Mock())
+
+        self.assertIn(fetch_url, agent_class.call_args.kwargs["tools"])
 
 
 if __name__ == "__main__":
