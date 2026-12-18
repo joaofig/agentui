@@ -15,7 +15,7 @@ class SkillDialog(View):
         """
         super().__init__(vm)
 
-        with ui.dialog() as dialog, ui.card().classes("w-120"):
+        with ui.dialog() as dialog, ui.card().classes("w-200"):
             with ui.row().classes("w-full bg-gray-200 p-2"):
                 ui.label("Skill Details").classes("text-base")
 

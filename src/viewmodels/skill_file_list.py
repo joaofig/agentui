@@ -27,6 +27,11 @@ class SkillFileListViewModel(ViewModel):
             message="load",
             handler=self._on_load,
         )
+        self.subscribe(
+            channel="skill_file_list",
+            message="skill_selected",
+            handler=self._on_skill_selected,
+        )
 
     async def load(
         self, skill_id: int | None = None, org_id: int | None = None
@@ -101,6 +106,16 @@ class SkillFileListViewModel(ViewModel):
 
     async def _on_load(self, **kwargs: Any) -> None:
         """Reload files after a list notification.
+
+        Args:
+            **kwargs: Optional skill ID and organization ID for the list scope.
+        """
+        skill_id = int(kwargs.get("skill_id", self.skill_id))
+        org_id = int(kwargs.get("org_id", self.org_id))
+        await self.load(skill_id=skill_id, org_id=org_id)
+
+    async def _on_skill_selected(self, **kwargs: Any) -> None:
+        """Reload files after a skill selection notification.
 
         Args:
             **kwargs: Optional skill ID and organization ID for the list scope.

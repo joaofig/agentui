@@ -46,13 +46,14 @@ class SkillFilePanel(View):
         self._scope_generation = 0
         self._load_lock = asyncio.Lock()
 
+        ui.label("Skill Files").classes("text-base pt-2 font-bold")
         with ui.row().classes("w-full h-full"):
             with ui.column().classes("h-full flex-none"):
-                ui.label("Skill Files").classes("text-base")
                 with (
                     ui.button(icon="add", on_click=self._add_file)
                     .classes("text-xs")
                     .props("padding=xs")
+                    .bind_enabled(vm, "skill_id")
                 ):
                     ui.tooltip("Add Skill File")
 
@@ -64,12 +65,12 @@ class SkillFilePanel(View):
                 ):
                     ui.tooltip("Delete Skill File")
 
-                with (
-                    ui.button(icon="refresh", on_click=self._load_files)
-                    .classes("text-xs")
-                    .props("padding=xs")
-                ):
-                    ui.tooltip("Refresh Skill Files")
+                # with (
+                #     ui.button(icon="refresh", on_click=self._load_files)
+                #     .classes("text-xs")
+                #     .props("padding=xs")
+                # ):
+                #     ui.tooltip("Refresh Skill Files")
 
             with ui.column().classes("h-full flex-1"):
                 self.grid = SkillFileGrid(vm)
