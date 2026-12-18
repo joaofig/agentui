@@ -29,32 +29,32 @@ class SkillPanel(View):
             skill_file_vm if skill_file_vm is not None else SkillFileListViewModel()
         )
 
-        with ui.row().classes("w-full h-full"):
-            with ui.splitter(horizontal=True).classes("w-full h-full") as splitter:
-                with splitter.before:
-                    with ui.row().classes("w-full h-full"):
-                        with ui.column().classes("h-full flex-none"):
-                            with (
-                                ui.button(icon="add", on_click=self._add_skill)
-                                .classes("text-xs")
-                                .props("padding=xs")
-                            ):
-                                ui.tooltip("Add Skill")
+        with (
+            ui.row().classes("w-full h-full"),
+            ui.splitter(value=50, horizontal=True).classes("w-full h-full") as splitter,
+        ):
+            with splitter.before, ui.row().classes("w-full h-full"):
+                with ui.column().classes("h-full flex-none"):
+                    with (
+                        ui.button(icon="add", on_click=self._add_skill)
+                        .classes("text-xs")
+                        .props("padding=xs")
+                    ):
+                        ui.tooltip("Add Skill")
 
-                            with (
-                                ui.button(icon="delete", on_click=self._delete_skill)
-                                .bind_enabled(vm, "delete_enabled")
-                                .classes("text-xs")
-                                .props("padding=xs color=red")
-                            ):
-                                ui.tooltip("Delete Skill")
+                    with (
+                        ui.button(icon="delete", on_click=self._delete_skill)
+                        .bind_enabled(vm, "delete_enabled")
+                        .classes("text-xs")
+                        .props("padding=xs color=red")
+                    ):
+                        ui.tooltip("Delete Skill")
 
-                        with ui.column().classes("h-full flex-1"):
-                            self.grid = SkillGrid(vm, self._on_skill_selected)
+                with ui.column().classes("h-full flex-1"):
+                    self.grid = SkillGrid(vm, self._on_skill_selected)
 
-                with splitter.after:
-                    with ui.column().classes("h-full w-full"):
-                        self.skill_file_panel = SkillFilePanel(self.skill_file_vm)
+            with splitter.after, ui.column().classes("h-full w-full"):
+                self.skill_file_panel = SkillFilePanel(self.skill_file_vm)
 
     async def _add_skill(self) -> None:
         """Open a dialog to create a skill for the current organization."""

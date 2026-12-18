@@ -54,9 +54,6 @@ class SkillListViewModel(ViewModel):
                     self.selected_id = int(str(kwargs["skill_id"]))
                     self.delete_enabled = self.selected_id != 0
                     self.org_id = int(kwargs.get("org_id", self.org_id))
-                    await self.broadcast(channel="skill_file_list",
-                                         message="skill_selected",
-                                         skill_id=self.selected_id, org_id=self.org_id)
 
             case "delete":
                 skill_id = int(kwargs.get("skill_id", self.selected_id) or 0)
