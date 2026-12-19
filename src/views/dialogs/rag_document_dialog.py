@@ -9,6 +9,8 @@ from src.services.document_thumbnail import OFFICE_EXTENSIONS
 DOCUMENT_CONTENT_TYPES = {
     ".pdf": "application/pdf",
     ".epub": "application/epub+zip",
+    ".md": "text/markdown",
+    ".markdown": "text/markdown",
     **{
         extension: content_type for content_type, extension in OFFICE_EXTENSIONS.items()
     },
@@ -64,7 +66,7 @@ class RagDocumentDialog(View):
 
     @staticmethod
     def _content_type_for_filename(filename: str) -> str | None:
-        """Return the canonical thumbnail media type for a supported filename.
+        """Return the canonical content type for a supported document filename.
 
         Args:
             filename: Name of the selected document.

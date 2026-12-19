@@ -12,6 +12,7 @@ from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.services.docx import extract_docx_paragraphs
 from src.services.embeddings import embed_texts_async
 from src.services.epub import extract_epub_sections
+from src.services.markdown import extract_markdown_chunks
 from src.services.opendocument import extract_odp_slides, extract_odt_paragraphs
 from src.services.pdf import extract_pdf_paragraphs
 from src.services.pptx import extract_pptx_slides
@@ -95,6 +96,37 @@ class RagService:
         doc: pymupdf.PdfDocument = pymupdf.open(stream=document.content, filetype="pdf")
         paragraphs = extract_pdf_paragraphs(doc)
         await self._index_paragraphs(document, paragraphs, "PDF")
+
+    async def _index_markdown(self, document: RagDocumentDTO) -> None:
+        if document.content is None:
+            raise ValueError("Markdown document content is missing.")
+
+        try:
+            markdown_chunks = await asyncio.to_thread(
+                extract_markdown_chunks, document.content
+            )
+        except ValueError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - normalize Markdown parser failures
+            raise ValueError(
+                "Markdown document content is invalid or unreadable."
+            ) from exc
+
+        chunks = [
+            RagDocumentChunkDTO(
+                rag_chunk_id=0,
+                rag_doc_id=document.rag_doc_id,
+                org_id=document.org_id,
+                page_ini=0,
+                page_end=0,
+                ordinal=ordinal,
+                content=content,
+                word_count=count_words(content),
+                embedding=None,
+            )
+            for ordinal, content in enumerate(markdown_chunks)
+        ]
+        await self._embed_and_insert_chunks(chunks)
 
     async def _index_docx(self, document: RagDocumentDTO) -> None:
         if document.content is None:
@@ -224,18 +256,20 @@ class RagService:
         await self._embed_and_insert_chunks(chunks, page_count=slide_count)
 
     async def index_document(self, document: RagDocumentDTO) -> None:
-        """Index supported PDF, DOCX, PPTX, EPUB, ODT, or ODP content.
+        """Index supported PDF, Markdown, DOCX, PPTX, EPUB, ODT, or ODP content.
 
         Args:
             document: Document metadata and file content to index.
 
         Raises:
-            ValueError: If a DOCX, PPTX, EPUB, ODT, or ODP input is missing, invalid,
-                or contains no eligible text.
+            ValueError: If a Markdown, DOCX, PPTX, EPUB, ODT, or ODP input is
+                missing, invalid, or contains no eligible text.
         """
         match document.content_type:
             case "application/pdf":
                 await self._index_pdf(document)
+            case "text/markdown":
+                await self._index_markdown(document)
             case (
                 "application/vnd.openxmlformats-officedocument."
                 "wordprocessingml.document"
@@ -278,21 +312,6 @@ class RagService:
             query_embedding=query_embedding,
             limit=limit,
         )
-        #
-        # try:
-        #     return await self.repository.hybrid_search(
-        #         org_id=org_id,
-        #         query=cleaned_query,
-        #         query_embedding=query_embedding,
-        #         limit=limit,
-        #     )
-        # except Exception as exc:  # noqa: BLE001 - degrade gracefully to keyword search
-        #     logger.error(
-        #         f"Hybrid search failed: {exc}. Attempting keyword-only search."
-        #     )
-        #     return await self.repository.search_keyword(
-        #         org_id=org_id, query=cleaned_query, limit=limit
-        #     )
 
     @beartype
     def search_and_format(self, org_id: int, query: str, limit: int = 5) -> str:

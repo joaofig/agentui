@@ -9,6 +9,17 @@ from nicegui import ui
 from src.services.text import clean_block
 
 
+def _create_docx_bytes(title: str, paragraphs: list[str]) -> bytes:
+    document = Document()
+    document.add_heading(title, 0)
+    for paragraph in paragraphs:
+        document.add_paragraph(paragraph)
+
+    output = io.BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
 @beartype
 def extract_docx_paragraphs(
     content: bytes, min_chars: int = 20
@@ -32,18 +43,33 @@ def extract_docx_paragraphs(
 
 
 @tool
+def create_docx(
+    title: Annotated[str, "the document title"],
+    paragraphs: Annotated[list[str], "the list of paragraphs"],
+) -> bytes:
+    """Create a DOCX document from a title and paragraphs.
+
+    Args:
+        title: The document title.
+        paragraphs: The document body paragraphs.
+
+    Returns:
+        The generated DOCX file contents.
+    """
+    return _create_docx_bytes(title, paragraphs)
+
+
+@tool
 def save_docx(
     filename: Annotated[str, "the document file name"],
     title: Annotated[str, "the document title"],
     paragraphs: Annotated[list[str], "the list of paragraphs"],
 ) -> None:
-    """Create a DOCX file from a list of paragraphs."""
-    document = Document()
-    document.add_heading(title, 0)
-    for paragraph in paragraphs:
-        document.add_paragraph(paragraph)
+    """Create and download a DOCX file from a title and paragraphs.
 
-    output = io.BytesIO()
-    document.save(output)
-    doc_data = output.getvalue()
-    ui.download.content(doc_data, filename=filename)
+    Args:
+        filename: The name to use for the downloaded file.
+        title: The document title.
+        paragraphs: The document body paragraphs.
+    """
+    ui.download.content(_create_docx_bytes(title, paragraphs), filename=filename)

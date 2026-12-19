@@ -9,6 +9,21 @@ from src.views.dialogs.rag_document_dialog import (
 
 
 class RagDocumentDialogTests(unittest.TestCase):
+    def test_supports_markdown_uploads_with_canonical_content_type(self) -> None:
+        """Accept both common Markdown extensions as Markdown documents."""
+        self.assertIn(".md", SUPPORTED_FILE_EXTENSIONS)
+        self.assertIn(".markdown", SUPPORTED_FILE_EXTENSIONS)
+        self.assertEqual(DOCUMENT_CONTENT_TYPES[".md"], "text/markdown")
+        self.assertEqual(DOCUMENT_CONTENT_TYPES[".markdown"], "text/markdown")
+        self.assertEqual(
+            RagDocumentDialog._content_type_for_filename("Notes.MD"),
+            "text/markdown",
+        )
+        self.assertEqual(
+            RagDocumentDialog._content_type_for_filename("Notes.Markdown"),
+            "text/markdown",
+        )
+
     def test_supports_opendocument_uploads_with_canonical_content_types(self) -> None:
         """Accept Writer and Impress extensions with their canonical media types."""
         self.assertIn(".odt", SUPPORTED_FILE_EXTENSIONS)

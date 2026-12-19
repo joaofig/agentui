@@ -116,6 +116,102 @@ def _odp_bytes(slide_texts: tuple[str | None, ...]) -> bytes:
 
 
 class RagServiceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_indexes_markdown_with_formatting_and_unknown_page_numbers(
+        self,
+    ) -> None:
+        """Embed and store Markdown while retaining formatting and document IDs."""
+        service = RagService()
+        markdown = "# Heading\n\nA paragraph.\n\n```python\nprint(1)\n```"
+        document = RagDocumentDTO(
+            rag_doc_id=61,
+            org_id=18,
+            content_type="text/markdown",
+            content=markdown.encode(),
+        )
+        embeddings = AsyncMock(return_value=[[0.1, 0.2]])
+
+        with (
+            patch("src.services.rag_service.embed_texts_async", embeddings),
+            patch.object(
+                service.repository, "insert", new_callable=AsyncMock
+            ) as insert_chunks,
+        ):
+            await service.index_document(document)
+
+        embeddings.assert_awaited_once_with([markdown])
+        insert_chunks.assert_awaited_once()
+        self.assertEqual(insert_chunks.await_args.kwargs, {})
+        chunks = insert_chunks.await_args.args[0]
+        self.assertEqual(len(chunks), 1)
+        self.assertEqual(
+            (
+                chunks[0].rag_doc_id,
+                chunks[0].org_id,
+                chunks[0].page_ini,
+                chunks[0].page_end,
+                chunks[0].ordinal,
+                chunks[0].content,
+                chunks[0].embedding,
+            ),
+            (61, 18, 0, 0, 0, markdown, [0.1, 0.2]),
+        )
+
+    async def test_rejects_invalid_markdown_before_embedding_or_insertion(
+        self,
+    ) -> None:
+        """Reject absent, invalid, or blank Markdown before external side effects."""
+        invalid_contents = (None, b"\xff", b"\0text", b"  \n\t")
+        for content in invalid_contents:
+            with self.subTest(content=content):
+                service = RagService()
+                document = RagDocumentDTO(
+                    content_type="text/markdown",
+                    content=content,
+                )
+                embeddings = AsyncMock()
+
+                with (
+                    patch("src.services.rag_service.embed_texts_async", embeddings),
+                    patch.object(
+                        service.repository,
+                        "insert",
+                        new_callable=AsyncMock,
+                    ) as insert_chunks,
+                    self.assertRaisesRegex(ValueError, "Markdown"),
+                ):
+                    await service.index_document(document)
+
+                embeddings.assert_not_awaited()
+                insert_chunks.assert_not_awaited()
+
+    async def test_parses_markdown_off_the_event_loop_thread(self) -> None:
+        """Run synchronous Markdown decoding and chunking off the event loop."""
+        service = RagService()
+        document = RagDocumentDTO(
+            content_type="text/markdown",
+            content=b"A Markdown paragraph.",
+        )
+        event_loop_thread = threading.get_ident()
+        parser_threads: list[int] = []
+        extract_chunks = rag_service_module.extract_markdown_chunks
+
+        def record_parser_thread(content: bytes) -> list[str]:
+            parser_threads.append(threading.get_ident())
+            return extract_chunks(content)
+
+        with (
+            patch(
+                "src.services.rag_service.extract_markdown_chunks",
+                side_effect=record_parser_thread,
+            ),
+            patch("src.services.rag_service.embed_texts_async", new_callable=AsyncMock),
+            patch.object(service.repository, "insert", new_callable=AsyncMock),
+        ):
+            await service.index_document(document)
+
+        self.assertEqual(len(parser_threads), 1)
+        self.assertNotEqual(parser_threads[0], event_loop_thread)
+
     async def test_search_awaits_query_embedding_before_hybrid_search(self) -> None:
         """Use async query embeddings and forward the organization-scoped search."""
         service = RagService()
