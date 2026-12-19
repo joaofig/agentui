@@ -78,6 +78,12 @@ uv run main.py
 
 Open <http://localhost:8080>. The app listens on port `8080` by default; set `PORT` to use another port. Sign in with the seeded `admin` / `ai-agent` credentials after initializing the schema.
 
+### Upload and index documents
+
+Use the **Documents** page to add PDF, Markdown (`.md` or `.markdown`), DOCX, PPTX, EPUB, ODT, or ODP files to the organization-scoped knowledge base. Markdown files must be nonblank UTF-8 text without NUL characters. The indexer groups blank-line-separated blocks into chunks around a 100-word target while preserving Markdown formatting and fenced code blocks; because Markdown has no page numbers, its chunks use page `0`.
+
+The `read_document` helper can extract paragraphs from PDF and DOCX files and complete blank-line-separated blocks from Markdown, retaining Markdown formatting and using page `0`. It is not currently registered as a `ChatAgent` tool; chat answers access indexed content through knowledge-base search instead.
+
 ### Export chat threads
 
 Use **Export** in the chat view to download the current conversation as a DOCX or PDF. Both formats render Markdown and task lists; PDF exports paginate long conversations and retain supported links. The thread-list context menu also lets you start a new thread or delete the selected one.
@@ -114,7 +120,7 @@ The project separates the NiceGUI interface and its state coordination from appl
 - **UI state and actions — `src/viewmodels/`:** View models use `nicemvvm` and NiceGUI bindings to coordinate UI state, asynchronous actions, and messages between components. For example, `ChatViewModel` streams agent replies and persists the resulting conversation.
 - **Data contracts and models — `src/dtos/` and `src/models/`:** DTOs carry account, conversation, skill, document, and RAG evaluation data between layers; models provide domain-facing operations.
 - **Persistence — `src/repositories/postgres/`:** Psycopg clients and table-specific repositories read and write users, chat threads, skills, documents, document chunks, evaluation cases, executions, and metrics. Database connection settings are centralized in `src/repositories/postgres/client.py`.
-- **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with a chat model and tools for Mojeek web search, current time, limited Python execution, skills, and knowledge-base lookup. `RagService` indexes PDF, Markdown, DOCX, PPTX, EPUB, ODT, and ODP documents, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals. Markdown uploads support `.md` and `.markdown` files. Other services handle document processing, user context, and document thumbnails.
+- **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with tools for Mojeek web search, fetching web pages, current time, limited Python execution, knowledge-base search/list/detail, DOCX generation and download, and skills. Its `save_docx` tool is separate from the chat view's conversation-export action. The `read_document` helper supports PDF, DOCX, and Markdown extraction but is not registered with `ChatAgent`. `RagService` indexes PDF, Markdown, DOCX, PPTX, EPUB, ODT, and ODP documents, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals; Markdown uploads support `.md` and `.markdown` files. Other services handle document processing, user context, and document thumbnails.
 - **HTTP document endpoints — `src/routes/document_thumbnail.py`:** Exposes organization-scoped routes to download stored documents and render thumbnails. Office-document thumbnail rendering depends on a LibreOffice runtime; the project Dockerfile installs LibreOffice for its container image.
 - **Database definition — `db/postgres/`:** Numbered SQL files define organizations, users, chat threads, skills, documents, chunks, evaluation cases, executions, metrics, and their indexes, including the pgvector and full-text search support used by retrieval.
 

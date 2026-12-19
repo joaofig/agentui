@@ -1,9 +1,29 @@
 import unittest
 
-from src.services.markdown import extract_markdown_chunks
+from src.services.markdown import extract_markdown_blocks, extract_markdown_chunks
 
 
 class MarkdownTests(unittest.TestCase):
+    def test_extracts_individual_blocks_without_splitting_fenced_code(self) -> None:
+        """Return each Markdown block independently and preserve code spacing."""
+        markdown = (
+            "# Heading\n\n"
+            "A **formatted** paragraph.\n\n"
+            "```python\n"
+            "first_line()\n\n"
+            "second_line()\n"
+            "```"
+        )
+
+        self.assertEqual(
+            extract_markdown_blocks(markdown.encode()),
+            [
+                "# Heading",
+                "A **formatted** paragraph.",
+                "```python\nfirst_line()\n\nsecond_line()\n```",
+            ],
+        )
+
     def test_groups_blocks_at_word_target_without_splitting_blocks(self) -> None:
         """Start a new chunk at a blank boundary when the target would be passed."""
         first_block = " ".join(["first"] * 60)

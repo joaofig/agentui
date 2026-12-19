@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Annotated
@@ -8,6 +9,7 @@ from haystack.tools import tool
 
 from src.repositories.postgres.rag_document import RagDocumentRepository
 from src.services.docx import extract_docx_paragraphs
+from src.services.markdown import extract_markdown_blocks
 from src.services.pdf import extract_pdf_paragraphs
 
 # ---------------------------------------------------------------------------
@@ -128,7 +130,8 @@ async def read_document(
 
     Returns:
         Extracted paragraph records, or an empty list when no supported
-        document is available.
+        document is available. Markdown records use page zero and retain
+        their original formatting.
     """
     repo = RagDocumentRepository()
     doc = await repo.load_title(title)
@@ -147,4 +150,8 @@ async def read_document(
                     "wordprocessingml.document"
                 ):
                     return extract_docx_paragraphs(document)
+
+                case "text/markdown":
+                    blocks = await asyncio.to_thread(extract_markdown_blocks, document)
+                    return [{"page": 0, "text": block} for block in blocks]
     return []

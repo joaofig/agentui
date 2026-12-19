@@ -5,19 +5,7 @@ from src.services.text import count_words
 FENCE_PATTERN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 
 
-def extract_markdown_chunks(content: bytes, max_words: int = 100) -> list[str]:
-    """Decode Markdown bytes and group complete blocks into searchable chunks.
-
-    Args:
-        content: UTF-8 encoded Markdown document content.
-        max_words: Approximate maximum words per chunk.
-
-    Returns:
-        Markdown chunks with their block formatting retained.
-
-    Raises:
-        ValueError: If the content is invalid UTF-8, contains NUL, or is blank.
-    """
+def _decode_markdown(content: bytes) -> str:
     try:
         markdown = content.decode("utf-8")
     except UnicodeDecodeError as exc:
@@ -28,6 +16,10 @@ def extract_markdown_chunks(content: bytes, max_words: int = 100) -> list[str]:
     if not markdown.strip():
         raise ValueError("Markdown document contains no eligible text.")
 
+    return markdown
+
+
+def _split_markdown_blocks(markdown: str) -> list[str]:
     blocks: list[str] = []
     block_lines: list[str] = []
     fence: tuple[str, int] | None = None
@@ -54,6 +46,38 @@ def extract_markdown_chunks(content: bytes, max_words: int = 100) -> list[str]:
     if block_lines:
         blocks.append("\n".join(block_lines))
 
+    return blocks
+
+
+def extract_markdown_blocks(content: bytes) -> list[str]:
+    """Decode Markdown bytes and return complete blocks at blank boundaries.
+
+    Args:
+        content: UTF-8 encoded Markdown document content.
+
+    Returns:
+        Markdown blocks with their formatting retained.
+
+    Raises:
+        ValueError: If the content is invalid UTF-8, contains NUL, or is blank.
+    """
+    return _split_markdown_blocks(_decode_markdown(content))
+
+
+def extract_markdown_chunks(content: bytes, max_words: int = 100) -> list[str]:
+    """Decode Markdown bytes and group complete blocks into searchable chunks.
+
+    Args:
+        content: UTF-8 encoded Markdown document content.
+        max_words: Approximate maximum words per chunk.
+
+    Returns:
+        Markdown chunks with their block formatting retained.
+
+    Raises:
+        ValueError: If the content is invalid UTF-8, contains NUL, or is blank.
+    """
+    blocks = extract_markdown_blocks(content)
     chunks: list[str] = []
     current_blocks: list[str] = []
     current_word_count = 0

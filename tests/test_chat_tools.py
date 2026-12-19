@@ -99,6 +99,58 @@ class ReadDocumentTests(unittest.IsolatedAsyncioTestCase):
             org_id=document.org_id,
         )
 
+    async def test_reads_markdown_blocks_and_preserves_formatting(self) -> None:
+        """Return separately extracted Markdown blocks with unknown page zero."""
+        document = _document("text/markdown")
+        markdown = (
+            "# Research\n\n"
+            "A **formatted** paragraph.\n\n"
+            "```python\n"
+            "first_line()\n\n"
+            "second_line()\n"
+            "```"
+        )
+        repository = SimpleNamespace()
+        repository.load_title = AsyncMock(return_value=document)
+        repository.load_content = AsyncMock(return_value=markdown.encode())
+
+        with patch(
+            "src.tools.chat_tools.RagDocumentRepository", return_value=repository
+        ):
+            paragraphs = await read_document.invoke_async(title=document.title)
+
+        self.assertEqual(
+            paragraphs,
+            [
+                {"page": 0, "text": "# Research"},
+                {"page": 0, "text": "A **formatted** paragraph."},
+                {
+                    "page": 0,
+                    "text": "```python\nfirst_line()\n\nsecond_line()\n```",
+                },
+            ],
+        )
+        repository.load_content.assert_awaited_once_with(
+            rag_doc_id=document.rag_doc_id,
+            org_id=document.org_id,
+        )
+
+    async def test_rejects_malformed_markdown_content(self) -> None:
+        """Surface Markdown decoding failures through the tool invocation."""
+        document = _document("text/markdown")
+        repository = SimpleNamespace()
+        repository.load_title = AsyncMock(return_value=document)
+        repository.load_content = AsyncMock(return_value=b"\xff")
+
+        with (
+            patch(
+                "src.tools.chat_tools.RagDocumentRepository",
+                return_value=repository,
+            ),
+            self.assertRaisesRegex(ToolInvocationError, "Markdown"),
+        ):
+            await read_document.invoke_async(title=document.title)
+
     async def test_returns_empty_list_when_title_is_not_found(self) -> None:
         """Return no paragraphs and skip content loading for an unknown title."""
         repository = SimpleNamespace()
