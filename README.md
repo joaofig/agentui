@@ -84,6 +84,33 @@ Use the **Documents** page to add PDF, Markdown (`.md` or `.markdown`), DOCX, PP
 
 The `read_document` helper can extract paragraphs from PDF and DOCX files and complete blank-line-separated blocks from Markdown, retaining Markdown formatting and using page `0`. It is not currently registered as a `ChatAgent` tool; chat answers access indexed content through knowledge-base search instead.
 
+### Parse standalone documents
+
+`src.services.document_parser.parse_document` extracts local PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT, and CSV files without indexing them or exposing the parser as a chat tool. Pass either a local path or document bytes with a filename extension:
+
+```python
+from src.services.document_parser import parse_document
+
+result = parse_document(file_path="research.pdf", pages="1-5")
+print(result["content"])
+```
+
+The output format can be `"markdown"` (default), `"text"`, `"html"`, `"json"`, or `"chunks"`. PDF pages and PPTX slides accept selectors such as `"1-5"`, `"1,3"`, `"all"`, and `"last-3"`; other formats do not have dependable page ranges and use page `0` in table and chunk provenance. Results include file metadata, processed-page counts, and warnings. Structured tables and safe HTTP(S), `mailto`, and relative links are extracted by default; `extract_tables=False` omits structured table results (source content may still contain the original table), while `extract_links=False` omits the links list. PDF table extraction is heuristic and may miss complex or borderless layouts.
+
+PDF OCR defaults to `ocr="auto"`: pages with fewer than 50 native text characters are sent to PyMuPDF's Tesseract integration. Set `ocr="always"`, `ocr="never"`, or `ocr_language="fra"` to control it. OCR requires a Tesseract executable and matching language data installed in the runtime; failures are reported in `warnings` and native text is retained. OCR is best-effort, not a guarantee of correct recognition.
+
+For page-aware chunks, use `output_format="chunks"` with `chunk_size` and `chunk_overlap` (defaults: 512 and 50). Counts use the `cl100k_base` tokenizer. Chunk requests do not download tokenizer data: prewarm its local cache explicitly with `uv run python -c 'import tiktoken; tiktoken.get_encoding("cl100k_base")'`; without that cache, chunking raises a clear `RuntimeError`. Chunks preserve page boundaries and include `source` and the nearest known `section` heading.
+
+Research extraction is opt-in: `extract_images=True` returns embedded PDF, DOCX, and selected PPTX images as base64 with format and page provenance; `extract_formulas=True` finds source-delimited LaTeX and XLSX formula expressions; and `extract_notes=True` adds notes from selected PPTX slides. These features do not recognize visually typeset equations, retrieve external images, or provide calibrated confidence scores. Extraction failures are reported in `warnings`.
+
+Pass a `schema` mapping to extract labeled scalar values and table-backed arrays, for example `schema={"vendor": "string", "total": "number", "items": {"type": "array", "items": {"description": "string", "quantity": "integer"}}}`. Supported scalar types are `string`, `number`, `integer`, `boolean`, and ISO `date`. Each `extracted_fields` entry has a `value`, `status`, `evidence`, and `confidence` (always `null` because the rule-based extractor is not calibrated); status reports `found`, `missing`, `ambiguous`, or `invalid`. This is conservative label/header matching, not general semantic or LLM extraction.
+
+For remote documents, pass `url="https://…/document.pdf"` instead of `file_path` or `content`. Only HTTP(S) URLs resolving exclusively to public IP addresses are accepted; URL credentials, local/private destinations, and unsafe redirects are rejected. Each redirect is revalidated and connections are pinned to the validated address without using environment proxies. Downloads are limited to 25 MiB, five redirects, and a 20-second network budget. Provide `filename` when a URL does not end in a supported file extension.
+
+Caching is disabled by default. Set `use_cache=True` to reuse warning-free parse results keyed by the source content, filename, and parsing options; the process-local cache is bounded to 16 entries and 16 MiB. Call `clear_document_cache()` to clear it. Returned values are copied so callers cannot mutate cached entries.
+
+`parse_documents(iterable)` lazily yields an independent `{source, result, error}` outcome per input, accepting local paths or mappings of `parse_document` arguments. For PDF/PPTX page-at-a-time results, use `iter_document_pages(...)`; it loads the source bytes once, then yields selected pages or slides in order with per-page errors. This limits retained parse results, not source-file memory: the full input bytes and each page's library objects remain in memory, and other formats are parsed as one unit. PDF page text, tables, OCR, and links are recovered independently where possible; whole-document corruption still raises an error.
+
 ### Export chat threads
 
 Use **Export** in the chat view to download the current conversation as a DOCX or PDF. Both formats render Markdown and task lists; PDF exports paginate long conversations and retain supported links. The thread-list context menu also lets you start a new thread or delete the selected one.
@@ -120,7 +147,7 @@ The project separates the NiceGUI interface and its state coordination from appl
 - **UI state and actions — `src/viewmodels/`:** View models use `nicemvvm` and NiceGUI bindings to coordinate UI state, asynchronous actions, and messages between components. For example, `ChatViewModel` streams agent replies and persists the resulting conversation.
 - **Data contracts and models — `src/dtos/` and `src/models/`:** DTOs carry account, conversation, skill, document, and RAG evaluation data between layers; models provide domain-facing operations.
 - **Persistence — `src/repositories/postgres/`:** Psycopg clients and table-specific repositories read and write users, chat threads, skills, documents, document chunks, evaluation cases, executions, and metrics. Database connection settings are centralized in `src/repositories/postgres/client.py`.
-- **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with tools for Mojeek web search, fetching web pages, current time, limited Python execution, knowledge-base search/list/detail, DOCX generation and download, and skills. Its `save_docx` tool is separate from the chat view's conversation-export action. The `read_document` helper supports PDF, DOCX, and Markdown extraction but is not registered with `ChatAgent`. `RagService` indexes PDF, Markdown, DOCX, PPTX, EPUB, ODT, and ODP documents, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals; Markdown uploads support `.md` and `.markdown` files. Other services handle document processing, user context, and document thumbnails.
+- **Application services — `src/services/`:** `ChatAgent` builds a Haystack agent with tools for Mojeek web search, fetching web pages, current time, limited Python execution, knowledge-base search/list/detail, DOCX generation and download, and skills. Its `save_docx` tool is separate from the chat view's conversation-export action. The `read_document` helper supports PDF, DOCX, and Markdown extraction but is not registered with `ChatAgent`; the standalone `parse_document` service handles PDF, DOCX, XLSX, PPTX, HTML, Markdown, TXT, and CSV, including local OCR, tables, links, embedded images, literal formulas, conservative schema extraction, PPTX notes, and page-aware chunks, without indexing or agent exposure. `RagService` indexes PDF, Markdown, DOCX, PPTX, EPUB, ODT, and ODP documents, generates embeddings, and searches the PostgreSQL knowledge base with vector and keyword signals; Markdown uploads support `.md` and `.markdown` files. Other services handle document processing, user context, and document thumbnails.
 - **HTTP document endpoints — `src/routes/document_thumbnail.py`:** Exposes organization-scoped routes to download stored documents and render thumbnails. Office-document thumbnail rendering depends on a LibreOffice runtime; the project Dockerfile installs LibreOffice for its container image.
 - **Database definition — `db/postgres/`:** Numbered SQL files define organizations, users, chat threads, skills, documents, chunks, evaluation cases, executions, metrics, and their indexes, including the pgvector and full-text search support used by retrieval.
 

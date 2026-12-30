@@ -36,6 +36,7 @@ dependencies = [
     { name = "python-pptx" },
     { name = "ragas" },
     { name = "starlette" },
+    { name = "tiktoken" },
 ]
 
 [package.dev-dependencies]
@@ -69,6 +70,7 @@ requires-dist = [
     { name = "python-pptx", specifier = ">=1.0.2" },
     { name = "ragas", specifier = ">=0.4.4" },
     { name = "starlette", specifier = "==1.10.0" },
+    { name = "tiktoken", specifier = ">=0.7" },
 ]
 
 [package.metadata.requires-dev]
