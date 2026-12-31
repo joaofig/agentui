@@ -19,7 +19,7 @@ from src.dtos.chat_thread import ChatThreadDTO
 from src.services.docx import save_docx
 from src.services.rag_service import RagService
 from src.services.user import get_org_id, get_user_id
-from src.tools.chat_tools import fetch_url, get_current_time
+from src.tools.chat_tools import fetch_url, get_current_time, parse_document
 from src.tools.monty import PythonTool
 
 SYSTEM_PROMPT = (
@@ -30,6 +30,9 @@ SYSTEM_PROMPT = (
     "you don't know about.\n"
     "You perform multiple searches until you have the information you need "
     "to answer the question.\n"
+    "Use the 'parse_document' tool to inspect supported documents at public "
+    "HTTP(S) URLs without indexing them; provide a filename if the URL has no "
+    "supported extension.\n"
     "Make sure you research different aspects of the question.\n"
     "Use markdown to format your response.\n"
     "When you use information from the websearch results, cite your sources "
@@ -127,6 +130,7 @@ class ChatAgent:
                 monty_python,
                 web_search,
                 fetch_url,
+                parse_document,
                 get_current_time,
                 search_knowledge_base,
                 list_knowledge_base_documents,

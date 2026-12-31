@@ -1,4 +1,5 @@
 import io
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -9,7 +10,7 @@ from docx import Document
 from haystack.tools.errors import ToolInvocationError
 
 from src.dtos.rag_document import RagDocumentDTO
-from src.tools.chat_tools import fetch_url, read_document
+from src.tools.chat_tools import fetch_url, parse_document, read_document
 
 
 def _pdf_bytes() -> bytes:
@@ -329,10 +330,97 @@ class FetchUrlTests(unittest.IsolatedAsyncioTestCase):
             await fetch_url.invoke_async(url="https://example.com/missing")
 
 
+class ParseDocumentTests(unittest.IsolatedAsyncioTestCase):
+    def test_exposes_url_and_parser_options_in_tool_schema(self) -> None:
+        """Expose the public URL and parser options to the agent."""
+        self.assertEqual(parse_document.name, "parse_document")
+        self.assertEqual(parse_document.parameters["required"], ["url"])
+        properties = parse_document.parameters["properties"]
+        for parameter in (
+            "filename",
+            "output_format",
+            "pages",
+            "extract_tables",
+            "extract_images",
+            "extraction_schema",
+            "ocr",
+            "chunk_size",
+        ):
+            with self.subTest(parameter=parameter):
+                self.assertIn(parameter, properties)
+
+    async def test_parses_document_from_mocked_download(self) -> None:
+        """Extract real DOCX content while mocking the external download."""
+        url = "https://example.com/research.docx"
+        with patch(
+            "src.services.document_parser._download_url",
+            return_value=(_docx_bytes(), url),
+        ) as download:
+            result = await parse_document.invoke_async(url=url, output_format="text")
+
+        self.assertIn("A DOCX paragraph with enough characters.", result["content"])
+        download.assert_called_once_with(url)
+
+    async def test_forwards_parser_options(self) -> None:
+        """Pass exposed extraction controls through to the parser service."""
+        expected = {"content": "parsed document"}
+        options = {
+            "url": "https://example.com/research",
+            "filename": "research.pdf",
+            "output_format": "text",
+            "pages": "2-3",
+            "extract_tables": False,
+            "extract_links": False,
+            "extract_images": True,
+            "extract_formulas": True,
+            "extract_notes": True,
+            "extraction_schema": {"summary": "string"},
+            "ocr": "never",
+            "ocr_language": "fra",
+            "chunk_size": 128,
+            "chunk_overlap": 16,
+            "use_cache": True,
+        }
+        parser_options = {**options}
+        parser_options["schema"] = parser_options.pop("extraction_schema")
+        with patch(
+            "src.tools.chat_tools.parse_document_service", return_value=expected
+        ) as parser:
+            result = await parse_document.invoke_async(**options)
+
+        self.assertEqual(result, expected)
+        parser.assert_called_once_with(**parser_options)
+
+    async def test_propagates_parser_errors(self) -> None:
+        """Report parser validation failures as tool invocation errors."""
+        with (
+            patch(
+                "src.tools.chat_tools.parse_document_service",
+                side_effect=ValueError("invalid page selector"),
+            ),
+            self.assertRaisesRegex(ToolInvocationError, "invalid page selector"),
+        ):
+            await parse_document.invoke_async(url="https://example.com/research.pdf")
+
+    async def test_runs_parser_off_the_event_loop_thread(self) -> None:
+        """Run synchronous document parsing in a worker thread."""
+        event_loop_thread = threading.get_ident()
+
+        def parser(**kwargs: object) -> dict[str, int]:
+            return {"thread_id": threading.get_ident()}
+
+        with patch("src.tools.chat_tools.parse_document_service", side_effect=parser):
+            result = await parse_document.invoke_async(
+                url="https://example.com/research.pdf"
+            )
+
+        self.assertNotEqual(result["thread_id"], event_loop_thread)
+
+
 class FetchUrlRegistrationTests(unittest.TestCase):
-    def test_chat_agent_registers_fetch_url_tool(self) -> None:
-        """Make the page-fetching tool available to the chat agent."""
-        from src.services.chat_agent import ChatAgent
+    def test_chat_agent_registers_document_parser_tool(self) -> None:
+        """Make the document parser available to the chat agent."""
+        from src.services.chat_agent import SYSTEM_PROMPT, ChatAgent
 
         with (
             patch("src.services.chat_agent.Messenger"),
@@ -348,7 +436,10 @@ class FetchUrlRegistrationTests(unittest.TestCase):
         ):
             ChatAgent(skill_store=Mock())
 
-        self.assertIn(fetch_url, agent_class.call_args.kwargs["tools"])
+        tools = agent_class.call_args.kwargs["tools"]
+        self.assertIn(fetch_url, tools)
+        self.assertIn(parse_document, tools)
+        self.assertIn("parse_document", SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":

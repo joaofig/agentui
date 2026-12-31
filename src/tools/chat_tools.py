@@ -1,13 +1,14 @@
 import asyncio
 from datetime import UTC, datetime
 from html.parser import HTMLParser
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 import httpx
 import pymupdf
 from haystack.tools import tool
 
 from src.repositories.postgres.rag_document import RagDocumentRepository
+from src.services.document_parser import parse_document as parse_document_service
 from src.services.docx import extract_docx_paragraphs
 from src.services.markdown import extract_markdown_blocks
 from src.services.pdf import extract_pdf_paragraphs
@@ -114,6 +115,83 @@ async def fetch_url(
     parser.feed(response.text)
     parser.close()
     return parser.get_text()
+
+
+@tool
+async def parse_document(
+    url: Annotated[str, "The public HTTP or HTTPS URL of the document to parse."],
+    filename: Annotated[
+        str | None,
+        "Optional filename with a supported extension when the URL has no extension.",
+    ] = None,
+    output_format: Annotated[
+        Literal["markdown", "text", "html", "json", "chunks"],
+        "Output format: markdown, text, html, json, or chunks.",
+    ] = "markdown",
+    pages: Annotated[
+        str,
+        "PDF page or PPTX slide selector such as all, 1-5, 1,3, or last-3.",
+    ] = "all",
+    extract_tables: Annotated[bool, "Include detected tables in the result."] = True,
+    extract_links: Annotated[bool, "Include extracted links in the result."] = True,
+    extract_images: Annotated[bool, "Include embedded images in the result."] = False,
+    extract_formulas: Annotated[
+        bool, "Include explicitly delimited formulas and spreadsheet formulas."
+    ] = False,
+    extract_notes: Annotated[bool, "Include speaker notes for PPTX slides."] = False,
+    extraction_schema: Annotated[
+        dict[str, Any] | None,
+        "Optional field-to-type mapping for structured field extraction.",
+    ] = None,
+    ocr: Annotated[
+        Literal["auto", "always", "never"],
+        "PDF OCR policy: auto, always, or never.",
+    ] = "auto",
+    ocr_language: Annotated[str, "Tesseract language code for PDF OCR."] = "eng",
+    chunk_size: Annotated[int, "Maximum tokenizer tokens per chunk."] = 512,
+    chunk_overlap: Annotated[int, "Trailing tokens overlapped between chunks."] = 50,
+    use_cache: Annotated[bool, "Reuse successful warning-free cached parses."] = False,
+) -> dict[str, Any]:
+    """Parse a public document URL without indexing the document.
+
+    Args:
+        url: Public HTTP or HTTPS URL for a supported document.
+        filename: Optional supported filename when the URL has no extension.
+        output_format: Desired document output format.
+        pages: PDF page or PPTX slide selector.
+        extract_tables: Whether to include detected tables.
+        extract_links: Whether to include extracted links.
+        extract_images: Whether to include embedded images.
+        extract_formulas: Whether to include formulas.
+        extract_notes: Whether to include PPTX speaker notes.
+        extraction_schema: Optional field-to-type mapping for structured extraction.
+        ocr: PDF OCR policy.
+        ocr_language: Tesseract language code for PDF OCR.
+        chunk_size: Maximum tokenizer tokens per chunk.
+        chunk_overlap: Number of trailing tokens overlapped between chunks.
+        use_cache: Whether to reuse warning-free cached results.
+
+    Returns:
+        The parsed document content, metadata, and requested extraction results.
+    """
+    return await asyncio.to_thread(
+        parse_document_service,
+        url=url,
+        filename=filename,
+        output_format=output_format,
+        pages=pages,
+        extract_tables=extract_tables,
+        extract_links=extract_links,
+        extract_images=extract_images,
+        extract_formulas=extract_formulas,
+        extract_notes=extract_notes,
+        schema=extraction_schema,
+        ocr=ocr,
+        ocr_language=ocr_language,
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        use_cache=use_cache,
+    )
 
 
 @tool(
